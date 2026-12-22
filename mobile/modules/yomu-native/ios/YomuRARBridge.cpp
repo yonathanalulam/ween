@@ -16,7 +16,7 @@ constexpr unsigned long long maxTotal = 2ULL * 1024 * 1024 * 1024;
 struct Context { std::string password, parent; FILE *output = nullptr; unsigned long long written = 0, totalWritten = 0; };
 bool safe(const std::string &name) {
   if (name.empty() || name[0] == '/' || name.find('\\') != std::string::npos || name.find(':') != std::string::npos) return false;
-  for (auto &part : std::filesystem::path(name)) if (part == ".." || part == ".") return false;
+  for (const auto &part : std::filesystem::path(name)) if (part == ".." || part == ".") return false;
   return true;
 }
 bool image(std::string name) {
@@ -80,6 +80,7 @@ int YomuReadRAR(const char *path, const char *password, const char *destination,
       if (!safe(name) || header.RedirType) throw std::runtime_error("Unsafe archive paths or links are not allowed.");
       bool selected = !(header.Flags & 0x20) && image(name);
       if (selected) {
+        if ((header.Flags & RHDF_ENCRYPTED) && context.password.empty()) throw std::runtime_error("This archive needs its password.");
         unsigned long long size = (static_cast<unsigned long long>(header.UnpSizeHigh) << 32) | header.UnpSize;
         total += size;
         if (size > maxPage || total > maxTotal || header.DictSize > 256 * 1024) throw std::runtime_error("The archive exceeds safe page, dictionary, or extraction limits.");

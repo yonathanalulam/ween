@@ -67,6 +67,7 @@ enum YomuArchives {
             let item = try decoder.item(at: index), name = try item.path().description
             try YomuFiles.checkPath(name)
             if !item.isDir && YomuFiles.isImage(name) {
+                if item.encrypted && (password ?? "").isEmpty { throw YomuFiles.error("This archive needs its password.") }
                 guard item.size <= UInt64(YomuFiles.maxPage) else { throw YomuFiles.error("Page extraction size limit exceeded.") }
                 total += item.size
                 guard total <= UInt64(YomuFiles.maxTotal) else { throw YomuFiles.error("Archive extraction size limit exceeded.") }

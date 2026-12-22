@@ -8,7 +8,7 @@ Pod::Spec.new do |s|
   s.author = 'Ween'
   s.source = { :git => 'https://github.com/yonathanalulam/ween.git' }
   s.platform = :ios, '15.1'
-  s.swift_version = '5.9'
+  s.swift_version = '5.0'
   s.static_framework = true
   sources = JSON.parse(File.read(File.join(__dir__, 'Vendor/unrar/sources.json')))
   s.source_files = ['*.swift', 'YomuRARBridge.{h,cpp}', 'Vendor/unrar/*.hpp'] + sources.map { |f| "Vendor/unrar/#{f}" }

@@ -5,6 +5,19 @@ module.exports = function withYomuBackground(config) {
       if (!config.modResults.contents.includes('use_expo_modules!')) throw new Error('Could not locate the Expo CocoaPods target.');
       config.modResults.contents = config.modResults.contents.replace('use_expo_modules!', `use_expo_modules!\n  pod 'PLzmaSDK/Swift', :git => 'https://github.com/OlehKulykov/PLzmaSDK.git', :commit => '85e47662833ef0e368ba5323becd32d3427aa0c9'`);
     }
+    if (!config.modResults.contents.includes('# Yomu CocoaPods conformance compatibility')) {
+      const hook = 'post_install do |installer|';
+      if (!config.modResults.contents.includes(hook)) throw new Error('Could not locate the CocoaPods post-install hook.');
+      config.modResults.contents = config.modResults.contents.replace(hook, `${hook}
+    # Yomu CocoaPods conformance compatibility: C and Swift declarations share
+    # one module here. @retroactive is appropriate only in the separate SPM module.
+    yomu_plzma = File.join(installer.sandbox.root.to_s, 'PLzmaSDK', 'swift', 'Types.swift')
+    if File.exist?(yomu_plzma)
+      File.chmod(0644, yomu_plzma)
+      File.write(yomu_plzma, File.read(yomu_plzma).gsub('@retroactive ', ''))
+    end
+`);
+    }
     return config;
   });
   config = withInfoPlist(config, config => {
