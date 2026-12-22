@@ -1,0 +1,13 @@
+services:
+  ween:
+    build: .
+    ports:
+      - "3001:3001"
+    environment:
+      MAX_ARCHIVE_MB: 512
+      CACHE_MAX_MB: 4096
+    volumes:
+      - comic-cache:/app/.cache
+    restart: unless-stopped
+volumes:
+  comic-cache:

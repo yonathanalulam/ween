@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.cache/
+.env
+.env.*
+!.env.example
+.dev.vars*
+.wrangler/
+.vercel/
+*.pem
+*.key
+test-results/
+playwright-report/
+*.log
+artifacts/
