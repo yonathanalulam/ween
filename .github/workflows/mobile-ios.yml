@@ -12,7 +12,7 @@ concurrency:
 jobs:
   native:
     if: github.event.repository.private == false
-    runs-on: macos-15-intel
+    runs-on: macos-26
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
@@ -30,10 +30,9 @@ jobs:
           npm run typecheck
           npm test
           npm run export:ios
-      - name: Select newest installed Xcode
+      - name: Select supported Xcode
         run: |
-          XCODE_PATH=$(find /Applications -maxdepth 1 -name 'Xcode_*.app' | sort -V | tail -1)
-          if [ -n "$XCODE_PATH" ]; then sudo xcode-select --switch "$XCODE_PATH/Contents/Developer"; fi
+          sudo xcode-select --switch /Applications/Xcode_26.6.app/Contents/Developer
           xcodebuild -version
       - name: Test native ZIP and RAR engines
         run: swift test --package-path mobile/modules/yomu-native

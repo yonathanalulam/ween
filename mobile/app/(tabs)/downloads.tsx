@@ -161,7 +161,7 @@ export default function DownloadsScreen() {
           Downloads
         </YomuText>
         <YomuText muted>
-          Transfers continue through Android, even when Yomu is closed.
+          Transfers continue in the background. Reopen Downloads to check progress.
         </YomuText>
       </View>
       <View style={[styles.wifi, { backgroundColor: colors.mossSoft }]}>
@@ -292,7 +292,7 @@ function DownloadRow({
         ) : null}
         <YomuText variant="caption" muted>
           {job.state === 'queued'
-            ? 'Waiting for Android'
+            ? 'Waiting for transfer'
             : job.state === 'running'
               ? `${Math.round(job.progress * 100)}% · ${fileSize(job.bytesDownloaded)}`
               : job.state === 'completed'

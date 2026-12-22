@@ -14,6 +14,7 @@ Pod::Spec.new do |s|
   s.source_files = ['*.swift', 'YomuRARBridge.{h,cpp}', 'Vendor/unrar/*.hpp'] + sources.map { |f| "Vendor/unrar/#{f}" }
   s.public_header_files = 'YomuRARBridge.h'
   s.private_header_files = 'Vendor/unrar/*.hpp'
+  s.resource_bundles = { 'YomuNative_Privacy' => ['PrivacyInfo.xcprivacy'] }
   s.frameworks = ['UIKit', 'PDFKit', 'ImageIO', 'WebKit', 'Network']
   s.libraries = ['c++', 'z']
   s.dependency 'ExpoModulesCore'

@@ -48,7 +48,9 @@ int CALLBACK callback(UINT message, LPARAM data, LPARAM first, LPARAM second) {
     std::string filename;
     try { filename = message == UCM_CHANGEVOLUME ? reinterpret_cast<const char *>(first) : std::wstring_convert<std::codecvt_utf8<wchar_t>>().to_bytes(reinterpret_cast<const wchar_t *>(first)); }
     catch (...) { return -1; }
-    auto next = std::filesystem::weakly_canonical(filename, error);
+    auto candidate = std::filesystem::path(filename);
+    if (candidate.is_relative()) candidate = std::filesystem::path(context.parent) / candidate;
+    auto next = std::filesystem::weakly_canonical(candidate, error);
     if (error || next.parent_path().string() != context.parent) return -1;
     return std::filesystem::is_regular_file(next) ? 1 : -1;
   }

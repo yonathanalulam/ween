@@ -14,6 +14,8 @@ The app fetches GetComics directly, downloads files directly from source hosts, 
 
 ## Build on a Mac
 
+Use Xcode 26.6 (the CI toolchain), Node 22 and CocoaPods. The original Expo SDK 57 requires Xcode 26.4 or newer.
+
 ```sh
 cd mobile
 npm ci --legacy-peer-deps

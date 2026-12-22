@@ -4,6 +4,7 @@
     "modules": ["expo.modules.yomunative.YomuNativeModule"]
   },
   "apple": {
+    "podspecPath": ["ios/YomuNative.podspec"],
     "modules": ["YomuNativeModule"]
   }
 }

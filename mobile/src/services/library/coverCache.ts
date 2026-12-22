@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import type { LibraryItem } from '@/domain/models';
 import { libraryRepository } from '@/data/SQLiteLibraryRepository';
@@ -28,6 +29,7 @@ export function ensureCoverUrl(url: string): Promise<string | undefined> {
       return target;
     try {
       const result = await FileSystem.downloadAsync(url, target, {
+        sessionType: Platform.OS === 'ios' ? FileSystem.FileSystemSessionType.FOREGROUND : undefined,
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/128.0.0.0 Mobile Safari/537.36',
@@ -63,7 +65,8 @@ async function downloadCover(item: LibraryItem) {
   const target = `${directory}${item.id}.${extension(item.coverUrl)}`;
   try {
     const result = await FileSystem.downloadAsync(item.coverUrl, target, {
-      headers: {
+      sessionType: Platform.OS === 'ios' ? FileSystem.FileSystemSessionType.FOREGROUND : undefined,
+        headers: {
         'User-Agent':
           'Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/128.0.0.0 Mobile Safari/537.36',
       },
