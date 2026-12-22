@@ -1,5 +1,16 @@
 node_modules/
 dist/
+dist-ios/
+ios/App/App/public/
+ios/App/App/capacitor.config.json
+ios/App/App/config.xml
+ios/App/CapApp-SPM/.build/
+ios/App/DerivedData/
+**/xcuserdata/
+*.ipa
+*.xcarchive/
+*.mobileprovision
+*.p12
 .cache/
 .env
 .env.*

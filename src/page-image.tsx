@@ -1,11 +1,14 @@
 import { useState, useEffect, useRef } from "react";
 import { browserPageBlob } from "./archive";
+import { isNative } from './native';
+import { nativePageSource } from './native-cache';
 type Props = React.ImgHTMLAttributes<HTMLImageElement> & {
   pageURL: string;
   imageRef?: (element: HTMLImageElement | null) => void;
 };
 export function PageImage({ pageURL, imageRef, loading, ...props }: Props) {
-  const remote = !pageURL.startsWith("/__browser/");
+  const nativePage = isNative && pageURL.startsWith('/__offline/');
+  const remote = !pageURL.startsWith("/__browser/") && !nativePage;
   const [src, setSrc] = useState<string>();
   const [ratio,setRatio]=useState<number>();
   const ref = useRef<HTMLImageElement | null>(null);
@@ -13,8 +16,12 @@ export function PageImage({ pageURL, imageRef, loading, ...props }: Props) {
     if (remote) return;
     let cancelled = false;
     let visible=true,ownURL:string|undefined;
-    const load = () =>
-      void browserPageBlob(pageURL)
+    const load = () => nativePage
+      ? void nativePageSource(pageURL).then(source => {
+          if (!source) throw new Error('This page is missing. Resume the download.');
+          if (!cancelled) setSrc(source);
+        }).catch(() => { if (!cancelled) ref.current?.dispatchEvent(new Event('error')); })
+      : void browserPageBlob(pageURL)
         .then((blob) => {
           if (!cancelled&&visible&&!ownURL) {ownURL=URL.createObjectURL(blob);setSrc(ownURL);}
         })
@@ -37,7 +44,7 @@ export function PageImage({ pageURL, imageRef, loading, ...props }: Props) {
       observer?.disconnect();
       if(ownURL)URL.revokeObjectURL(ownURL);
     };
-  }, [pageURL, remote, loading]);
+  }, [pageURL, remote, loading, nativePage]);
   return (
     <img
       {...props}

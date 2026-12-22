@@ -2,6 +2,9 @@ import type { Comic, ReaderJob } from "./types";
 import { api } from "./api";
 import { prepareReading } from "./reading-source";
 import { browserPageBlob } from "./archive";
+import { isNative, Device } from './native';
+import { nativeCache, deleteNativeCache, nativeRecords } from './native-cache';
+import { readingFetch as fetch } from './network';
 
 export type OfflineComic = {
   id: string;
@@ -27,6 +30,8 @@ const tasks = new Map<string, DownloadTask>();
 const controllers = new Map<string, AbortController>();
 let database: Promise<IDBDatabase> | undefined;
 let workerReady: Promise<ServiceWorkerRegistration> | undefined;
+const openPageCache = (name: string) => isNative ? nativeCache(name) : caches.open(name);
+const deletePageCache = (name: string) => isNative ? deleteNativeCache(name) : caches.delete(name);
 const changed = () => window.dispatchEvent(new Event(CHANGE));
 export const subscribeDownloads = (fn: () => void) => {
   window.addEventListener(CHANGE, fn);
@@ -34,6 +39,7 @@ export const subscribeDownloads = (fn: () => void) => {
 };
 export const downloadTasks = () => Object.fromEntries(tasks);
 export function offlineSupported() {
+  if (isNative) return true;
   return Boolean(
     window.isSecureContext &&
     "serviceWorker" in navigator &&
@@ -90,18 +96,22 @@ async function recordsOperation<T>(
   });
 }
 export async function offlineComics(): Promise<OfflineComic[]> {
+  if (isNative) return nativeRecords('all');
   if (!offlineSupported()) return [];
   return recordsOperation("readonly", (store) => store.getAll());
 }
 async function recordById(id: string): Promise<OfflineComic | undefined> {
+  if (isNative) return nativeRecords('get', id);
   return recordsOperation("readonly", (store) => store.get(id));
 }
 async function putRecord(record: OfflineComic) {
-  await recordsOperation("readwrite", (store) => store.put(record));
+  if (isNative) await nativeRecords('put', record);
+  else await recordsOperation("readwrite", (store) => store.put(record));
   changed();
 }
 
 export function installOfflineWorker() {
+  if (isNative) return Promise.resolve(undefined);
   if (!offlineSupported())
     return Promise.reject(
       new Error(
@@ -163,6 +173,7 @@ export function installOfflineWorker() {
   return workerReady;
 }
 export async function requestPersistence() {
+  if (isNative) return true;
   try {
     return (
       (await navigator.storage?.persisted?.()) ||
@@ -174,6 +185,12 @@ export async function requestPersistence() {
   }
 }
 export async function deviceStorage() {
+  if (isNative) {
+    const records = await offlineComics();
+    const usage = records.reduce((n, record) => n + record.bytes, 0);
+    const available = await Device.storage().then(result => result.available).catch(() => 0);
+    return { usage, quota: available ? available + usage : 0, persistent: true };
+  }
   const estimate = await navigator.storage?.estimate?.().catch(() => undefined);
   const persistent = await navigator.storage?.persisted?.().catch(() => false);
   return {
@@ -190,7 +207,7 @@ export async function localComic(
   if (!offlineSupported()) return undefined;
   const record = await recordById(id);
   if (!record || record.state !== "ready") return undefined;
-  const cache = await caches.open(record.cacheName);
+  const cache = await openPageCache(record.cacheName);
   const keys = new Set(
     (await cache.keys()).map((request) => new URL(request.url).pathname),
   );
@@ -203,13 +220,18 @@ export async function localComic(
 export function pauseDownload(id: string) {
   controllers.get(id)?.abort();
 }
+if (typeof window !== 'undefined' && isNative)
+  window.addEventListener('ween:background', () => {
+    for (const controller of controllers.values()) controller.abort();
+  });
 export async function removeDownload(id: string) {
   if (controllers.has(id))
     throw new Error("Pause this download before removing it.");
   const record = await recordById(id);
   if (record) {
-    await recordsOperation("readwrite", (store) => store.delete(id));
-    await caches.delete(record.cacheName);
+    if (isNative) await nativeRecords('delete', id);
+    else await recordsOperation("readwrite", (store) => store.delete(id));
+    await deletePageCache(record.cacheName);
   }
   tasks.delete(id);
   changed();
@@ -303,9 +325,9 @@ export async function keepOnDevice(comic: Comic, given?: ReaderJob) {
         sessionId: sessionKey,
       };
       await putRecord(record);
-      if (old) await caches.delete(old.cacheName);
+      if (old) await deletePageCache(old.cacheName);
     }
-    const cache = await caches.open(record.cacheName);
+    const cache = await openPageCache(record.cacheName);
     const keys = new Set(
       (await cache.keys()).map((request) => new URL(request.url).pathname),
     );

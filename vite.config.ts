@@ -1,9 +1,17 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import fs from "node:fs";
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  build: { outDir: mode === 'ios' ? 'dist-ios' : 'dist' },
   plugins: [
     react(),
+    {
+      name: 'ween-native-security',
+      transformIndexHtml(html) {
+        if (mode !== 'ios') return html;
+        return html.replace('<head>', `<head>\n<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; font-src 'self'">`);
+      },
+    },
     {
       name: "ween-offline-shell",
       generateBundle(_, bundle) {
@@ -34,4 +42,4 @@ export default defineConfig({
     },
   ],
   server: { proxy: { "/api": "http://127.0.0.1:3001" } },
-});
+}));

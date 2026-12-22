@@ -28,6 +28,7 @@ import { OfflineControl } from "./offline-ui";
 import { prepareReading } from "./reading-source";
 import { PageImage } from "./page-image";
 import { browserPageBlob } from "./archive";
+import { isNative, Device } from './native';
 
 export function Reader({
   comic,
@@ -295,6 +296,7 @@ export function Reader({
     let cancelled = false;
     const wake = async () => {
       try {
+        if (isNative) { await Device.reading({ active: true }); return; }
         if ("wakeLock" in navigator && document.visibilityState === "visible") {
           const result = await navigator.wakeLock.request("screen");
           if (cancelled) void result.release();
@@ -309,6 +311,7 @@ export function Reader({
     return () => {
       cancelled = true;
       void lock?.release();
+      if (isNative) void Device.reading({ active: false }).catch(() => {});
       document.removeEventListener("visibilitychange", wake);
     };
   }, []);

@@ -1,5 +1,7 @@
 # Ween
 
+The iPhone/iPad project and TestFlight upload instructions are in [ios/README.md](ios/README.md). Run `npm run ios:sync` to package the interface and native plugins, then open the project on a Mac with Xcode. The web deployment remains available separately.
+
 A public web reading room inspired by [Yomu](https://github.com/ketiyohannes/yomu), available at **https://readween.pages.dev**. Search GetComics, bookmark stories, make ordered reading lists, and read on a phone or computer. Production uses Cloudflare Pages and Free Functions, with archive processing in the browser. An optional Node backend is included for local development.
 
 ## Run

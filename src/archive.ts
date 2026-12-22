@@ -1,5 +1,6 @@
 import type { Comic, ReaderJob } from "./types";
 import { api } from "./api";
+import { readingFetch as fetch } from './network';
 type Entry = {
   name: string;
   offset: number;

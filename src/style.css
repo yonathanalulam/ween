@@ -3315,3 +3315,18 @@ html[data-theme="midnight"] .reader-options p {
     gap: 30px;
   }
 }
+.native-app body {
+  overscroll-behavior: none;
+  padding-top: env(safe-area-inset-top);
+}
+.native-app .reader {
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+.native-app .reader-header {
+  top: env(safe-area-inset-top);
+}
+.native-app .detail-modal, .native-app .create-modal {
+  margin-top: env(safe-area-inset-top);
+}

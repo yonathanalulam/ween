@@ -50,6 +50,8 @@ import { OfflineControl, OfflineManager } from "./offline-ui";
 import { useOffline } from "./use-offline";
 import { installOfflineWorker, localComic } from "./offline";
 import "./style.css";
+import { isNative, saveSetting, shareBackup } from './native';
+import { nativeCoverSource } from './native-covers';
 
 type Tab = "discover" | "library" | "lists" | "settings";
 export type Preferences = {
@@ -64,7 +66,7 @@ const DEFAULT_PREFS: Preferences = {
   mode: "pages",
   direction: "ltr",
   width: "fit",
-  autoKeep: false,
+  autoKeep: isNative,
 };
 function loadPreferences(): Preferences {
   try {
@@ -76,7 +78,7 @@ function loadPreferences(): Preferences {
       mode: p.mode === "scroll" ? "scroll" : "pages",
       direction: p.direction === "rtl" ? "rtl" : "ltr",
       width: p.width === "wide" ? "wide" : "fit",
-      autoKeep: p.autoKeep === true,
+      autoKeep: typeof p.autoKeep === 'boolean' ? p.autoKeep : isNative,
     };
   } catch {
     return DEFAULT_PREFS;
@@ -101,11 +103,22 @@ export function Cover({
   eager?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
+  const [nativeSource, setNativeSource] = useState<string>();
+  useEffect(() => {
+    if (!isNative) return;
+    let cancelled = false;
+    setNativeSource(undefined);
+    setFailed(false);
+    void nativeCoverSource(comic.id).then(source => {
+      if (!cancelled) { setNativeSource(source); if (!source) setFailed(true); }
+    }).catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; };
+  }, [comic.id]);
   return (
     <div className={`cover ${className}`}>
       {!failed && comic.cover ? (
         <img
-          src={`/api/covers/${comic.id}`}
+          src={isNative ? nativeSource : `/api/covers/${comic.id}`}
           alt={`${comic.title} cover`}
           loading={eager ? "eager" : "lazy"}
           onError={() => setFailed(true)}
@@ -159,12 +172,15 @@ function App() {
   const notify = useCallback((message: string) => setNotice(message), []);
   useEffect(() => {
     void installOfflineWorker().catch(() => {});
+    const storageError = () => setNotice('Your device could not save your latest changes. Free some storage and export a backup before closing Ween.');
+    addEventListener('ween:storage-error', storageError);
     const connection = () => setConnected(navigator.onLine);
     addEventListener("online", connection);
     addEventListener("offline", connection);
     return () => {
       removeEventListener("online", connection);
       removeEventListener("offline", connection);
+      removeEventListener('ween:storage-error', storageError);
     };
   }, []);
   useEffect(() => {
@@ -202,7 +218,7 @@ function App() {
   }, []);
   useEffect(() => {
     try {
-      localStorage.setItem(LIBRARY_KEY, JSON.stringify(library));
+      saveSetting(LIBRARY_KEY, JSON.stringify(library));
     } catch {
       setNotice(
         "Your browser could not save your library. Export a backup in Settings before closing.",
@@ -224,7 +240,7 @@ function App() {
   }, []);
   useEffect(() => {
     try {
-      localStorage.setItem("ween.preferences", JSON.stringify(prefs));
+      saveSetting("ween.preferences", JSON.stringify(prefs));
     } catch {
       /* reading still works in private mode */
     }
@@ -422,6 +438,11 @@ function App() {
     notify("Added to your reading list.");
   };
   const exportLibrary = () => {
+    if (isNative) {
+      void shareBackup(JSON.stringify(library, null, 2), `ween-library-${new Date().toISOString().slice(0, 10)}.json`)
+        .catch(() => notify('The backup could not be shared. Please try again.'));
+      return;
+    }
     const url = URL.createObjectURL(
       new Blob([JSON.stringify(library, null, 2)], {
         type: "application/json",
