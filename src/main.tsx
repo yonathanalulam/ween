@@ -50,8 +50,15 @@ import { OfflineControl, OfflineManager } from "./offline-ui";
 import { useOffline } from "./use-offline";
 import { installOfflineWorker, localComic } from "./offline";
 import "./style.css";
-import { isNative, saveSetting, shareBackup } from './native';
-import { nativeCoverSource } from './native-covers';
+import {
+  isNative,
+  readSetting,
+  saveSetting,
+  shareBackup,
+  shareComic,
+} from "./native";
+import { nativeCoverSource } from "./native-covers";
+import { NativeImportCard } from "./native-import";
 
 type Tab = "discover" | "library" | "lists" | "settings";
 export type Preferences = {
@@ -70,7 +77,7 @@ const DEFAULT_PREFS: Preferences = {
 };
 function loadPreferences(): Preferences {
   try {
-    const p = JSON.parse(localStorage.getItem("ween.preferences") || "{}");
+    const p = JSON.parse(readSetting("ween.preferences") || "{}");
     return {
       theme: ["system", "light", "dark", "midnight"].includes(p.theme)
         ? p.theme
@@ -78,7 +85,7 @@ function loadPreferences(): Preferences {
       mode: p.mode === "scroll" ? "scroll" : "pages",
       direction: p.direction === "rtl" ? "rtl" : "ltr",
       width: p.width === "wide" ? "wide" : "fit",
-      autoKeep: typeof p.autoKeep === 'boolean' ? p.autoKeep : isNative,
+      autoKeep: typeof p.autoKeep === "boolean" ? p.autoKeep : isNative,
     };
   } catch {
     return DEFAULT_PREFS;
@@ -109,10 +116,19 @@ export function Cover({
     let cancelled = false;
     setNativeSource(undefined);
     setFailed(false);
-    void nativeCoverSource(comic.id).then(source => {
-      if (!cancelled) { setNativeSource(source); if (!source) setFailed(true); }
-    }).catch(() => { if (!cancelled) setFailed(true); });
-    return () => { cancelled = true; };
+    void nativeCoverSource(comic.id)
+      .then((source) => {
+        if (!cancelled) {
+          setNativeSource(source);
+          if (!source) setFailed(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [comic.id]);
   return (
     <div className={`cover ${className}`}>
@@ -172,15 +188,18 @@ function App() {
   const notify = useCallback((message: string) => setNotice(message), []);
   useEffect(() => {
     void installOfflineWorker().catch(() => {});
-    const storageError = () => setNotice('Your device could not save your latest changes. Free some storage and export a backup before closing Ween.');
-    addEventListener('ween:storage-error', storageError);
+    const storageError = () =>
+      setNotice(
+        "Your device could not save your latest changes. Free some storage and export a backup before closing Ween.",
+      );
+    addEventListener("ween:storage-error", storageError);
     const connection = () => setConnected(navigator.onLine);
     addEventListener("online", connection);
     addEventListener("offline", connection);
     return () => {
       removeEventListener("online", connection);
       removeEventListener("offline", connection);
-      removeEventListener('ween:storage-error', storageError);
+      removeEventListener("ween:storage-error", storageError);
     };
   }, []);
   useEffect(() => {
@@ -311,6 +330,7 @@ function App() {
       catalog.find((c) => c.id === detailId) ||
       libraryRef.current.comics[detailId]?.comic;
     setSelected(existing || null);
+    if (existing?.origin === "import") return;
     const abort = new AbortController();
     api<Comic>(`/api/comics/${detailId}`, { signal: abort.signal })
       .then(setSelected)
@@ -439,8 +459,12 @@ function App() {
   };
   const exportLibrary = () => {
     if (isNative) {
-      void shareBackup(JSON.stringify(library, null, 2), `ween-library-${new Date().toISOString().slice(0, 10)}.json`)
-        .catch(() => notify('The backup could not be shared. Please try again.'));
+      void shareBackup(
+        JSON.stringify(library, null, 2),
+        `ween-library-${new Date().toISOString().slice(0, 10)}.json`,
+      ).catch(() =>
+        notify("The backup could not be shared. Please try again."),
+      );
       return;
     }
     const url = URL.createObjectURL(
@@ -1191,6 +1215,23 @@ function App() {
                 description="Your light, your pace, your little corner of the internet."
               />
               <div className="settings-layout">
+                {isNative && (
+                  <NativeImportCard
+                    onImported={(comic) => {
+                      setLibrary((old) => ({
+                        ...old,
+                        comics: {
+                          ...old.comics,
+                          [comic.id]: {
+                            ...entry(comic, old.comics[comic.id]),
+                            bookmarked: true,
+                          },
+                        },
+                      }));
+                      location.hash = `read/${comic.id}`;
+                    }}
+                  />
+                )}
                 <section className="settings-card">
                   <h2>
                     <Sun size={20} />
@@ -1500,6 +1541,10 @@ function App() {
                       className="text-link"
                       onClick={async () => {
                         try {
+                          if (isNative) {
+                            await shareComic(selected);
+                            return;
+                          }
                           await navigator.clipboard.writeText(
                             `${location.origin}/?comic=${selected.id}`,
                           );

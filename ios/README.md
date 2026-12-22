@@ -30,6 +30,7 @@ TestFlight builds expire **90 days after upload**. Upload a new build before exp
 - Downloads use page checkpoints. Leaving the foreground pauses new transfers; resume from Settings after reopening. Saved pages are reused. This version does **not** claim Android DownloadManager's unlimited background transfer behavior: iOS suspends ordinary app processing.
 - Previously viewed catalog metadata and covers are cached. Cached catalog results open immediately; new searches, updates and comics not kept on the device need the network.
 - Backup export uses the native share sheet; import uses the iOS file picker. Backups contain library data and progress, not downloaded page files. Website data and app data are separate; export/import a library backup to transfer bookmarks and progress.
+- **Import from Files** in Settings accepts personal CBZ/ZIP and CBR/RAR files up to 96 MB. The original and decoded pages stay in private app files. Interrupted imports can resume without an internet connection. Removing a downloaded import also removes its saved original; import the file again if needed. The first page supplies its local cover.
 - Deleting the app removes its private data. Clearing a downloaded comic retains library progress. TestFlight expiry prevents launching the expired build; a replacement update is needed even for offline reading.
 
 ## Capabilities and limits

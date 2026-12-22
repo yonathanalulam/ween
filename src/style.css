@@ -3327,6 +3327,7 @@ html[data-theme="midnight"] .reader-options p {
 .native-app .reader-header {
   top: env(safe-area-inset-top);
 }
-.native-app .detail-modal, .native-app .create-modal {
+.native-app .detail-modal,
+.native-app .create-modal {
   margin-top: env(safe-area-inset-top);
 }

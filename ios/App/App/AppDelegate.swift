@@ -59,7 +59,8 @@ final class WeenDevicePlugin: CAPPlugin, CAPBridgedPlugin {
     let jsName = "WeenDevice"
     let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "reading", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "storage", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "storage", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "fullscreen", returnType: CAPPluginReturnPromise)
     ]
 
     @objc func reading(_ call: CAPPluginCall) {
@@ -77,6 +78,17 @@ final class WeenDevicePlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(["available": values.volumeAvailableCapacityForImportantUsage ?? 0])
         } catch {
             call.reject("Device storage information is unavailable.")
+        }
+    }
+
+    @objc func fullscreen(_ call: CAPPluginCall) {
+        let active = call.getBool("active") ?? false
+        DispatchQueue.main.async {
+            if let controller = self.bridge?.viewController as? CAPBridgeViewController {
+                controller.isStatusBarVisible = !active
+                controller.setNeedsStatusBarAppearanceUpdate()
+            }
+            call.resolve()
         }
     }
 }

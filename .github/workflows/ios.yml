@@ -3,7 +3,17 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['ios/**', 'src/**', 'public/**', 'package*.json', 'capacitor.config.ts', 'vite.config.ts', 'index.html', '.github/workflows/ios.yml']
+    paths:
+      [
+        "ios/**",
+        "src/**",
+        "public/**",
+        "package*.json",
+        "capacitor.config.ts",
+        "vite.config.ts",
+        "index.html",
+        ".github/workflows/ios.yml",
+      ]
 permissions:
   contents: read
 concurrency:
@@ -17,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: "22"
           cache: npm
       - run: npm ci
       - run: npm test

@@ -1,4 +1,6 @@
 export type Comic = {
+  origin?: "import";
+  importName?: string;
   id: string;
   title: string;
   cover: string;

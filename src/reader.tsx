@@ -28,7 +28,8 @@ import { OfflineControl } from "./offline-ui";
 import { prepareReading } from "./reading-source";
 import { PageImage } from "./page-image";
 import { browserPageBlob } from "./archive";
-import { isNative, Device } from './native';
+import { isNative, Device } from "./native";
+import { nativePageSource } from "./native-cache";
 
 export function Reader({
   comic,
@@ -62,7 +63,9 @@ export function Reader({
       return undefined;
     }
   });
-  const [page, setPage] = useState(saved?.finished ? 0 : saved?.page || 0);
+  const [page, setPage] = useState(
+    saved?.finished && !isNative ? 0 : saved?.page || 0,
+  );
   const [controls, setControls] = useState(true);
   const [options, setOptions] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -72,7 +75,9 @@ export function Reader({
   const scroll = useRef<HTMLDivElement>(null);
   const pagesRef = useRef<HTMLImageElement[]>([]);
   const touch = useRef<{ x: number; y: number } | null>(null);
-  const initialPage = useRef(saved?.finished ? 0 : saved?.page || 0);
+  const initialPage = useRef(
+    saved?.finished && !isNative ? 0 : saved?.page || 0,
+  );
   const progressFn = useRef(onProgress);
   progressFn.current = onProgress;
   const pages = job?.pages || [];
@@ -153,7 +158,7 @@ export function Reader({
       } catch {
         /* If device storage is unavailable, fall back to online reading. */
       }
-      if (!navigator.onLine)
+      if (!navigator.onLine && comic.origin !== "import")
         throw new Error(
           "This comic is not fully downloaded on this device. Connect to the internet and choose Keep on this device first.",
         );
@@ -198,7 +203,13 @@ export function Reader({
       return;
     }
     const image = new Image();
-    image.src = pages[page + 1];
+    if (isNative && pages[page + 1].startsWith("/__offline/"))
+      void nativePageSource(pages[page + 1])
+        .then((source) => {
+          if (source) image.src = source;
+        })
+        .catch(() => {});
+    else image.src = pages[page + 1];
   }, [ready, page, pages, prefs.mode]);
   const move = useCallback(
     (delta: number) => {
@@ -296,7 +307,10 @@ export function Reader({
     let cancelled = false;
     const wake = async () => {
       try {
-        if (isNative) { await Device.reading({ active: true }); return; }
+        if (isNative) {
+          await Device.reading({ active: true });
+          return;
+        }
         if ("wakeLock" in navigator && document.visibilityState === "visible") {
           const result = await navigator.wakeLock.request("screen");
           if (cancelled) void result.release();
@@ -312,6 +326,7 @@ export function Reader({
       cancelled = true;
       void lock?.release();
       if (isNative) void Device.reading({ active: false }).catch(() => {});
+      if (isNative) void Device.fullscreen({ active: false }).catch(() => {});
       document.removeEventListener("visibilitychange", wake);
     };
   }, []);
@@ -342,6 +357,11 @@ export function Reader({
   };
   const toggleFullscreen = async () => {
     try {
+      if (isNative) {
+        await Device.fullscreen({ active: !fullscreen });
+        setFullscreen((value) => !value);
+        return;
+      }
       if (document.fullscreenElement) await document.exitFullscreen();
       else await container.current?.requestFullscreen();
     } catch {

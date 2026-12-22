@@ -11,7 +11,7 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import type { Comic, ReaderJob } from "./types";
-import { isNative } from './native';
+import { isNative } from "./native";
 import { useOffline } from "./use-offline";
 import {
   formatBytes,
@@ -128,7 +128,9 @@ export function OfflineManager() {
         Your pocket library
       </h2>
       <p>
-        {isNative ? 'Keep a comic once, then reopen the app without a connection. Your comics and reading place stay in app storage.' : 'Keep a comic once, then open it from your Home Screen even without a connection. Your reading place stays saved.'}
+        {isNative
+          ? "Keep a comic once, then reopen the app without a connection. Your comics and reading place stay in app storage."
+          : "Keep a comic once, then open it from your Home Screen even without a connection. Your reading place stays saved."}
       </p>
       <div className="offline-storage">
         <span>
@@ -143,42 +145,49 @@ export function OfflineManager() {
       </div>
       {storage.quota > 0 && (
         <p className="storage-caption">
-          {isNative ? 'Downloaded comics use' : 'This site uses'} {formatBytes(storage.usage)} of about{" "}
-          {formatBytes(storage.quota)} currently available {isNative ? 'on your device' : 'to it'}.
+          {isNative ? "Downloaded comics use" : "This site uses"}{" "}
+          {formatBytes(storage.usage)} of about {formatBytes(storage.quota)}{" "}
+          currently available {isNative ? "on your device" : "to it"}.
         </p>
       )}
       <div className="persistence-state">
         <ShieldCheck size={18} />
         <div>
           <strong>
-            {isNative ? 'Saved in the app’s private files' : (persistence ?? storage.persistent)
-              ? "Persistent storage granted"
-              : "Standard browser storage"}
+            {isNative
+              ? "Saved in the app’s private files"
+              : (persistence ?? storage.persistent)
+                ? "Persistent storage granted"
+                : "Standard browser storage"}
           </strong>
           <p>
-            {isNative ? 'Downloaded pages are stored outside browser caches and iCloud backup. They stay through ordinary app restarts and updates. Deleting the app removes them.' : (persistence ?? storage.persistent)
-              ? "The browser has granted stronger protection against automatic removal."
-              : "Request stronger protection for your downloads. Your browser decides whether to grant it."}
+            {isNative
+              ? "Downloaded pages are stored outside browser caches and iCloud backup. They stay through ordinary app restarts and updates. Deleting the app removes them."
+              : (persistence ?? storage.persistent)
+                ? "The browser has granted stronger protection against automatic removal."
+                : "Request stronger protection for your downloads. Your browser decides whether to grant it."}
           </p>
         </div>
       </div>
-      {!isNative && <button
-        className="button secondary"
-        disabled={!offlineSupported()}
-        onClick={async () => {
-          const granted = await requestPersistence();
-          setPersistence(granted);
-          const current = await deviceStorage();
-          setMessage(
-            granted || current.persistent
-              ? "Persistent storage is enabled."
-              : "Persistence wasn’t granted. Add Ween to your Home Screen, open it there, and try again. Downloads still work with standard storage.",
-          );
-        }}
-      >
-        <ShieldCheck size={16} />
-        Protect device downloads
-      </button>}
+      {!isNative && (
+        <button
+          className="button secondary"
+          disabled={!offlineSupported()}
+          onClick={async () => {
+            const granted = await requestPersistence();
+            setPersistence(granted);
+            const current = await deviceStorage();
+            setMessage(
+              granted || current.persistent
+                ? "Persistent storage is enabled."
+                : "Persistence wasn’t granted. Add Ween to your Home Screen, open it there, and try again. Downloads still work with standard storage.",
+            );
+          }}
+        >
+          <ShieldCheck size={16} />
+          Protect device downloads
+        </button>
+      )}
       {message && (
         <p className="offline-help" role="status">
           {message}

@@ -1,6 +1,6 @@
 import type { Comic, ReaderJob } from "./types";
 import { api } from "./api";
-import { readingFetch as fetch } from './network';
+import { readingFetch as fetch } from "./network";
 type Entry = {
   name: string;
   offset: number;
@@ -326,6 +326,83 @@ export async function prepareBrowserComic(
     }
   }
   throw error || new Error("No direct reading copies are available.");
+}
+/** The same bounded decoder is used for archives chosen through the iOS Files picker. */
+export async function prepareLocalArchive(file: File): Promise<ReaderJob> {
+  if (!file.size || file.size > MAX_FULL)
+    throw new Error("Choose a CBZ or CBR file no larger than 96 MB.");
+  const whole = new Uint8Array(await file.arrayBuffer());
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", whole));
+  const sourceKey = `import:${Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("")}`;
+  const id = crypto.randomUUID();
+  const session: Session = {
+    id,
+    proxy: "",
+    entries: [],
+    whole,
+    serial: 0,
+    pending: new Map(),
+  };
+  try {
+    if (new TextDecoder().decode(whole.subarray(0, 4)) === "Rar!") {
+      const data = whole.slice().buffer;
+      const result = await rpc(session, { type: "rar-init", data }, [data]);
+      session.rar = true;
+      session.whole = undefined;
+      session.entries = result.entries.map((name: string) => ({
+        name,
+        offset: 0,
+        compressed: 0,
+        size: 0,
+        method: 0,
+        crc: 0,
+      }));
+    } else {
+      let end = -1;
+      for (
+        let pos = whole.length - 22;
+        pos >= Math.max(0, whole.length - 65557);
+        pos--
+      )
+        if (
+          u32(whole, pos) === 0x06054b50 &&
+          pos + 22 + u16(whole, pos + 20) === whole.length
+        ) {
+          end = pos;
+          break;
+        }
+      if (end < 0) throw new Error("This file is not a supported CBZ or CBR.");
+      const count = u16(whole, end + 10),
+        length = u32(whole, end + 12),
+        offset = u32(whole, end + 16);
+      if (
+        u16(whole, end + 4) ||
+        u16(whole, end + 6) ||
+        count !== u16(whole, end + 8) ||
+        length > 2 * 1024 * 1024 ||
+        offset === 0xffffffff ||
+        offset + length > end
+      )
+        throw new Error("ZIP64 and multipart comics are not supported.");
+      session.entries = zipDirectory(
+        whole.subarray(offset, offset + length),
+        count,
+      );
+    }
+    sessions.set(id, session);
+    if (sessions.size > 3)
+      releaseBrowserJob(`browser-${sessions.keys().next().value!}`);
+    return {
+      id: `browser-${id}`,
+      sourceKey,
+      state: "ready",
+      progress: 100,
+      pages: session.entries.map((_, page) => `/__browser/${id}/${page}`),
+    };
+  } catch (error) {
+    session.worker?.terminate();
+    throw error;
+  }
 }
 export function bitmapSize(bytes: Uint8Array): {
   width: number;

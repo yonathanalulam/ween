@@ -1,5 +1,5 @@
-import { isNative } from './native';
-import { nativeJSON } from './network';
+import { isNative } from "./native";
+import { nativeJSON } from "./network";
 export async function api<T>(url: string, options?: RequestInit): Promise<T> {
   if (isNative) return nativeJSON<T>(url, options);
   const response = await fetch(url, {

@@ -1,4 +1,5 @@
 import type { Comic, Library, SavedComic } from "./types";
+import { readSetting } from "./native";
 export const EMPTY_LIBRARY: Library = { version: 1, comics: {}, lists: [] };
 export const LIBRARY_KEY = "ween.library.v1";
 export function httpUrl(value: unknown): value is string {
@@ -43,6 +44,11 @@ export function validateLibrary(value: unknown): Library {
         throw new Error("The backup contains invalid progress.");
     comics[id] = {
       comic: {
+        origin: c.origin === "import" ? "import" : undefined,
+        importName:
+          c.origin === "import" && typeof c.importName === "string"
+            ? c.importName.slice(0, 255)
+            : undefined,
         id,
         title: c.title,
         cover: typeof c.cover === "string" ? c.cover : "",
@@ -108,7 +114,7 @@ export function validateLibrary(value: unknown): Library {
 }
 export function loadLibrary(): Library {
   try {
-    const raw = localStorage.getItem(LIBRARY_KEY);
+    const raw = readSetting(LIBRARY_KEY);
     return raw
       ? validateLibrary(JSON.parse(raw))
       : structuredClone(EMPTY_LIBRARY);

@@ -2,9 +2,9 @@ import type { Comic, ReaderJob } from "./types";
 import { api } from "./api";
 import { prepareReading } from "./reading-source";
 import { browserPageBlob } from "./archive";
-import { isNative, Device } from './native';
-import { nativeCache, deleteNativeCache, nativeRecords } from './native-cache';
-import { readingFetch as fetch } from './network';
+import { isNative, Device } from "./native";
+import { nativeCache, deleteNativeCache, nativeRecords } from "./native-cache";
+import { readingFetch as fetch } from "./network";
 
 export type OfflineComic = {
   id: string;
@@ -30,8 +30,10 @@ const tasks = new Map<string, DownloadTask>();
 const controllers = new Map<string, AbortController>();
 let database: Promise<IDBDatabase> | undefined;
 let workerReady: Promise<ServiceWorkerRegistration> | undefined;
-const openPageCache = (name: string) => isNative ? nativeCache(name) : caches.open(name);
-const deletePageCache = (name: string) => isNative ? deleteNativeCache(name) : caches.delete(name);
+const openPageCache = (name: string) =>
+  isNative ? nativeCache(name) : caches.open(name);
+const deletePageCache = (name: string) =>
+  isNative ? deleteNativeCache(name) : caches.delete(name);
 const changed = () => window.dispatchEvent(new Event(CHANGE));
 export const subscribeDownloads = (fn: () => void) => {
   window.addEventListener(CHANGE, fn);
@@ -96,16 +98,16 @@ async function recordsOperation<T>(
   });
 }
 export async function offlineComics(): Promise<OfflineComic[]> {
-  if (isNative) return nativeRecords('all');
+  if (isNative) return nativeRecords("all");
   if (!offlineSupported()) return [];
   return recordsOperation("readonly", (store) => store.getAll());
 }
 async function recordById(id: string): Promise<OfflineComic | undefined> {
-  if (isNative) return nativeRecords('get', id);
+  if (isNative) return nativeRecords("get", id);
   return recordsOperation("readonly", (store) => store.get(id));
 }
 async function putRecord(record: OfflineComic) {
-  if (isNative) await nativeRecords('put', record);
+  if (isNative) await nativeRecords("put", record);
   else await recordsOperation("readwrite", (store) => store.put(record));
   changed();
 }
@@ -188,8 +190,14 @@ export async function deviceStorage() {
   if (isNative) {
     const records = await offlineComics();
     const usage = records.reduce((n, record) => n + record.bytes, 0);
-    const available = await Device.storage().then(result => result.available).catch(() => 0);
-    return { usage, quota: available ? available + usage : 0, persistent: true };
+    const available = await Device.storage()
+      .then((result) => result.available)
+      .catch(() => 0);
+    return {
+      usage,
+      quota: available ? available + usage : 0,
+      persistent: true,
+    };
   }
   const estimate = await navigator.storage?.estimate?.().catch(() => undefined);
   const persistent = await navigator.storage?.persisted?.().catch(() => false);
@@ -220,8 +228,8 @@ export async function localComic(
 export function pauseDownload(id: string) {
   controllers.get(id)?.abort();
 }
-if (typeof window !== 'undefined' && isNative)
-  window.addEventListener('ween:background', () => {
+if (typeof window !== "undefined" && isNative)
+  window.addEventListener("ween:background", () => {
     for (const controller of controllers.values()) controller.abort();
   });
 export async function removeDownload(id: string) {
@@ -229,9 +237,11 @@ export async function removeDownload(id: string) {
     throw new Error("Pause this download before removing it.");
   const record = await recordById(id);
   if (record) {
-    if (isNative) await nativeRecords('delete', id);
+    if (isNative) await nativeRecords("delete", id);
     else await recordsOperation("readwrite", (store) => store.delete(id));
     await deletePageCache(record.cacheName);
+    if (isNative && record.comic.origin === "import")
+      await (await import("./native-import")).removeImportedArchive(id);
   }
   tasks.delete(id);
   changed();
@@ -385,14 +395,22 @@ export async function keepOnDevice(comic: Comic, given?: ReaderJob) {
     }
     // Cover failures must never prevent reading the downloaded pages.
     try {
-      const cover = await fetch(`/api/covers/${comic.id}`, {
-        signal: AbortSignal.any([
-          controller.signal,
-          AbortSignal.timeout(15_000),
-        ]),
-      });
-      if (cover.ok && /^image\//.test(cover.headers.get("content-type") || ""))
-        await cache.put(`/api/covers/${comic.id}`, cover);
+      if (isNative && comic.origin === "import") {
+        const first = await cache.match(record.pages[0]);
+        if (first) await cache.put(`/api/covers/${comic.id}`, first);
+      } else {
+        const cover = await fetch(`/api/covers/${comic.id}`, {
+          signal: AbortSignal.any([
+            controller.signal,
+            AbortSignal.timeout(15_000),
+          ]),
+        });
+        if (
+          cover.ok &&
+          /^image\//.test(cover.headers.get("content-type") || "")
+        )
+          await cache.put(`/api/covers/${comic.id}`, cover);
+      }
     } catch {
       /* optional cover */
     }
