@@ -22,7 +22,8 @@ enum YomuFiles {
     }
     static func local(_ value: String) throws -> URL {
         guard let url = URL(string: value), url.isFileURL else { throw error("Choose a local comic file.") }
-        let resolved = url.standardizedFileURL.resolvingSymlinksInPath()
+        let documents = try manager.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        let resolved = YomuPathCore.rebase(url, documents: documents).standardizedFileURL.resolvingSymlinksInPath()
         let home = URL(fileURLWithPath: NSHomeDirectory()).resolvingSymlinksInPath().path + "/"
         guard resolved.path.hasPrefix(home) else { throw error("Import the file into Ween before opening it.") }
         let imported = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Documents/comics", isDirectory: true).resolvingSymlinksInPath()

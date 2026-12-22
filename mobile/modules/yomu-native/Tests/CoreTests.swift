@@ -4,6 +4,15 @@ import zlib
 import YomuRARCore
 
 final class CoreTests: XCTestCase {
+    func testSavedPathsFollowUpdatedAppContainer() throws {
+        let documents = URL(fileURLWithPath: "/var/mobile/Containers/Data/Application/BBBB-BBBB/Documents", isDirectory: true)
+        let old = URL(fileURLWithPath: "/private/var/mobile/Containers/Data/Application/AAAA-AAAA/Documents/Yomu/book one.cbz")
+        XCTAssertEqual(YomuPathCore.rebase(old, documents: documents), documents.appendingPathComponent("Yomu/book one.cbz"))
+        for value in ["https://example.com/book.cbz", "file:///data/user/book.cbz", "file:///var/mobile/Containers/Data/Application/AAAA-AAAA/Library/book.cbz"] {
+            let url = try XCTUnwrap(URL(string: value))
+            XCTAssertEqual(YomuPathCore.rebase(url, documents: documents), url)
+        }
+    }
     func central(_ name: String, flags: UInt16 = 0, size: UInt32 = 12, local: UInt32 = 0) -> Data {
         var bytes = Data(repeating: 0, count: 46)
         func put16(_ value: UInt16, _ position: Int) { bytes[position] = UInt8(truncatingIfNeeded: value); bytes[position + 1] = UInt8(truncatingIfNeeded: value >> 8) }

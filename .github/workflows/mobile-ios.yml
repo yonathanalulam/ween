@@ -49,6 +49,24 @@ jobs:
           -destination 'generic/platform=iOS Simulator'
           -derivedDataPath artifacts/native-mobile
           CODE_SIGNING_ALLOWED=NO build
+      - name: Launch and reopen the standalone Release app
+        run: |
+          DEVICE=$(xcrun simctl list devices available --json | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const d=Object.values(JSON.parse(s).devices).flat().find(d=>d.isAvailable&&d.name.startsWith("iPhone"));if(!d)process.exit(1);console.log(d.udid)})')
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" artifacts/native-mobile/Build/Products/Release-iphonesimulator/Ween.app
+          LAUNCH=$(xcrun simctl launch "$DEVICE" com.ween.reader)
+          echo "$LAUNCH"
+          APP_PID=$(echo "$LAUNCH" | awk '{print $NF}')
+          sleep 12
+          kill -0 "$APP_PID"
+          xcrun simctl terminate "$DEVICE" com.ween.reader
+          LAUNCH=$(xcrun simctl launch "$DEVICE" com.ween.reader)
+          echo "$LAUNCH"
+          APP_PID=$(echo "$LAUNCH" | awk '{print $NF}')
+          sleep 12
+          kill -0 "$APP_PID"
+          xcrun simctl shutdown "$DEVICE"
       - name: Save generated Xcode project after a successful build
         run: |
           git config user.name 'github-actions[bot]'

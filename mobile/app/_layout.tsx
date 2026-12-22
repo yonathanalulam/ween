@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useFonts } from 'expo-font';
 import { NotoSerifJP_700Bold } from '@expo-google-fonts/noto-serif-jp/700Bold';
 import { getDatabase } from '@/data/database';
+import { restoreLocalPaths } from '@/services/library/restoreLocalPaths';
 import { reconcileDownloads } from '@/services/downloads/reconcileDownloads';
 import { useAppStore } from '@/state/appStore';
 import { useYomuTheme } from '@/theme/theme';
@@ -24,7 +25,9 @@ export default function RootLayout() {
 
   useEffect(() => {
     const reconcile = async () => {
-      await Promise.all([hydrate(), getDatabase()]);
+      await getDatabase();
+      await restoreLocalPaths();
+      await hydrate();
       try {
         const result = await reconcileDownloads();
         if (result.libraryChanged) refreshLibrary();

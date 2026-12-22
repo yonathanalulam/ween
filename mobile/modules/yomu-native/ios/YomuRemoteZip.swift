@@ -6,8 +6,6 @@ enum YomuRemoteZip {
     typealias Index = YomuZipCore.Index
     static let u16 = YomuZipCore.u16
     static let u32 = YomuZipCore.u32
-    static let directory = YomuZipCore.directory
-    static let unpack = YomuZipCore.unpack
     static func contentRange(_ response: HTTPURLResponse, data: Data) throws -> (UInt64, UInt64, UInt64) {
         let value = response.value(forHTTPHeaderField: "Content-Range") ?? ""
         let parts = value.replacingOccurrences(of: "bytes ", with: "").split(whereSeparator: { $0 == "-" || $0 == "/" })
@@ -37,7 +35,7 @@ enum YomuRemoteZip {
         let bytes: Data
         if offset >= tailStart, offset + length <= tailStart + UInt64(tail.count) { bytes = tail.subdata(in: Int(offset - tailStart)..<Int(offset - tailStart + length)) }
         else { bytes = try await range(source, start: offset, end: offset + length - 1, total: total, wifi: wifi) }
-        let index = Index(source: source, total: total, entries: try directory(bytes, count: count, total: total))
+        let index = Index(source: source, total: total, entries: try YomuZipCore.directory(bytes, count: count, total: total))
         let folder = try YomuFiles.root("streams/\(YomuFiles.safeID(id))")
         let marker = folder.appendingPathComponent("index.json")
         if let old = try? JSONDecoder().decode(Index.self, from: Data(contentsOf: marker)), old.source != source || old.total != total || old.entries.map(\.crc) != index.entries.map(\.crc) {
@@ -58,7 +56,7 @@ enum YomuRemoteZip {
         guard try u32(header, 0) == 0x04034b50 else { throw YomuFiles.error("Damaged local ZIP page header.") }
         let start = entry.offset + 30 + UInt64(try u16(header, 26)) + UInt64(try u16(header, 28))
         let compressed = try await range(source, start: start, end: start + entry.packed - 1, total: index.total, wifi: wifi)
-        let output = try unpack(compressed, entry: entry)
+        let output = try YomuZipCore.unpack(compressed, entry: entry)
         try output.write(to: destination, options: .atomic)
         do { try YomuFiles.validateImage(destination) } catch { try? YomuFiles.remove(destination); throw error }
         return destination.absoluteString

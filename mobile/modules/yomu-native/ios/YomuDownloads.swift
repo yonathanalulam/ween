@@ -5,7 +5,7 @@ import UserNotifications
 public final class YomuDownloads: NSObject, URLSessionDownloadDelegate {
     public static let shared = YomuDownloads()
     private struct Job: Codable {
-        let id: String; let destination: String; let session: String
+        let id: String; var destination: String; let session: String
         var state: String; var downloaded: Int64 = 0; var total: Int64 = 0; var error: String?
     }
     private let lock = NSRecursiveLock()
@@ -15,7 +15,13 @@ public final class YomuDownloads: NSObject, URLSessionDownloadDelegate {
     private var missingSince: [String: Date] = [:]
     private override init() {
         super.init()
-        if let url = try? YomuFiles.root("downloads").appendingPathComponent("jobs.json"), let data = try? Data(contentsOf: url), let saved = try? JSONDecoder().decode([String: Job].self, from: data) { jobs = saved }
+        if let url = try? YomuFiles.root("downloads").appendingPathComponent("jobs.json"), let data = try? Data(contentsOf: url), let saved = try? JSONDecoder().decode([String: Job].self, from: data) {
+            jobs = saved.mapValues { record in
+                var restored = record
+                if let destination = try? YomuFiles.local(record.destination) { restored.destination = destination.absoluteString }
+                return restored
+            }
+        }
     }
     public static func owns(_ identifier: String) -> Bool { identifier.hasPrefix("com.ween.reader.transfers.") }
     public func restore() { _ = session(false); _ = session(true) }
