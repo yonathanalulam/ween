@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   findNodeHandle,
   Modal,
   Platform,
@@ -55,7 +56,7 @@ export function ExternalHostBrowser({
   const [currentUrl, setCurrentUrl] = useState(url);
   const [error, setError] = useState<string>();
 
-  const captureDownload = async (downloadUrl: string) => {
+  const captureDownload = async (downloadUrl: string, fromHost = false) => {
     if (capturing.current) return;
     if (!/^https?:\/\//i.test(downloadUrl)) {
       setError(
@@ -67,6 +68,16 @@ export function ExternalHostBrowser({
     setBusy(true);
     setError(undefined);
     try {
+      // A host page can send bridge messages without a real user tap.
+      if (Platform.OS === 'ios' && fromHost) {
+        const approved = await new Promise<boolean>(resolve => {
+          Alert.alert('Save this comic?', `Download the file offered by ${new URL(downloadUrl).hostname}?`, [
+            { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+            { text: 'Save', onPress: () => resolve(true) },
+          ], { cancelable: true, onDismiss: () => resolve(false) });
+        });
+        if (!approved) return;
+      }
       await onDownload(downloadUrl);
     } catch (caught) {
       setError(
@@ -126,7 +137,10 @@ export function ExternalHostBrowser({
         </View>
         <WebView
           source={{ uri: url }}
-          originWhitelist={['https://*', 'http://*']}
+          originWhitelist={Platform.OS === 'ios' ? ['*'] : ['https://*', 'http://*']}
+          onShouldStartLoadWithRequest={({ url }) =>
+            Platform.OS !== 'ios' || url === 'about:blank' || /^https?:\/\//i.test(url)
+          }
           javaScriptEnabled
           domStorageEnabled
           thirdPartyCookiesEnabled
@@ -142,7 +156,7 @@ export function ExternalHostBrowser({
           javaScriptCanOpenWindowsAutomatically={false}
           mediaCapturePermissionGrantType="deny"
           onFileDownload={({ nativeEvent }) => {
-            void captureDownload(nativeEvent.downloadUrl);
+            void captureDownload(nativeEvent.downloadUrl, true);
           }}
           injectedJavaScriptBeforeContentLoaded={downloadBridge}
           injectedJavaScript={downloadBridge}
@@ -164,7 +178,7 @@ export function ExternalHostBrowser({
                 nativeEvent.data.slice('yomu-download|'.length),
               );
               if (typeof payload.downloadUrl === 'string') {
-                void captureDownload(payload.downloadUrl);
+                void captureDownload(payload.downloadUrl, true);
               }
             } catch {
               setError('The host did not provide a usable download link.');

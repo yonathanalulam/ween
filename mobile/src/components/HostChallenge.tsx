@@ -90,7 +90,7 @@ export function HostChallenge({ hostUrl, onClose, onRetry }: Props) {
         </YomuText>
         <WebView
           source={{ uri: hostUrl }}
-          originWhitelist={['https://*', 'http://*']}
+          originWhitelist={Platform.OS === 'ios' ? ['*'] : ['https://*', 'http://*']}
           javaScriptEnabled
           domStorageEnabled
           thirdPartyCookiesEnabled
@@ -106,7 +106,8 @@ export function HostChallenge({ hostUrl, onClose, onRetry }: Props) {
           javaScriptCanOpenWindowsAutomatically={false}
           mediaCapturePermissionGrantType="deny"
           onShouldStartLoadWithRequest={({ url }) =>
-            !/\.(?:cbz|cbr|zip|rar)(?:[?#]|$)/i.test(url)
+            (Platform.OS !== 'ios' || url === 'about:blank' || /^https?:\/\//i.test(url)) &&
+            !/\.(?:cbz|cbr|zip|rar|7z|epub|pdf)(?:[?#]|$)/i.test(url)
           }
           style={[styles.webView, { backgroundColor: colors.elevated }]}
           startInLoadingState
