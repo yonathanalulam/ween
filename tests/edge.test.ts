@@ -1,36 +1,62 @@
-import { it, expect,vi } from "vitest";
-import {generateKeyPair,exportJWK,SignJWT}from'jose';
-import { requireAccess, safeUpstream, edgeHeaders } from "../edge/app";
+import { it, expect, vi } from "vitest";
+import { safeUpstream, edgeHeaders } from "../edge/app";
 import { bitmapSize, zipDirectory } from "../src/archive";
 import { zipFile, pixel } from "./fixtures";
 import { normaliseImage } from "../server/images";
-it('accepts a valid signed Access token only for the configured audience and invited identity',async()=>{
- const{publicKey,privateKey}=await generateKeyPair('RS256');const jwk={...await exportJWK(publicKey),kid:'test-key',alg:'RS256',use:'sig'};
- vi.stubGlobal('fetch',vi.fn(async()=>Response.json({keys:[jwk]})));
- try{
- const env={ACCESS_TEAM_DOMAIN:'reader-demo.cloudflareaccess.com',ACCESS_AUD:'ween-test',ALLOWED_EMAILS:'reader@example.com'};
- const token=await new SignJWT({email:'reader@example.com'}).setProtectedHeader({alg:'RS256',kid:'test-key'}).setIssuer('https://reader-demo.cloudflareaccess.com').setAudience('ween-test').setExpirationTime('2m').sign(privateKey);
- const request=new Request('https://ween.pages.dev',{headers:{'cf-access-jwt-assertion':token}});
- expect(await requireAccess(request,env)).toBe(true);
- expect(await requireAccess(request,{...env,ALLOWED_EMAILS:'someone-else@example.com'})).toBe(false);
- expect(await requireAccess(request,{...env,ACCESS_AUD:'different-app'})).toBe(false);
- }finally{vi.unstubAllGlobals();}
+import { publicHandler, FreeRateLimiter } from "../edge/public-handler";
+it("serves public pages and health without requiring credentials while retaining security headers", async () => {
+  const cache = {} as Cache;
+  const page = await publicHandler(
+    new Request("https://readween.pages.dev/"),
+    cache,
+    async () =>
+      new Response("<html>Ween</html>", {
+        headers: { "Content-Type": "text/html" },
+      }),
+  );
+  expect(page.status).toBe(200);
+  expect(await page.text()).toContain("Ween");
+  expect(page.headers.get("permissions-policy")).toContain("camera=()");
+  expect(page.headers.get("x-frame-options")).toBe("DENY");
+  const health = await publicHandler(
+    new Request("https://readween.pages.dev/api/health"),
+    cache,
+    async () => new Response(),
+  );
+  expect(health.status).toBe(200);
+  expect(await health.json()).toEqual({ ok: true, mode: "free" });
 });
-it("fails closed when Access is missing, unset, or supplied only as a forged identity header", async () => {
-  const request = new Request("https://ween.pages.dev/api/catalog", {
-    headers: {
-      "cf-access-authenticated-user-email": "reader@example.com",
-      "cf-access-jwt-assertion": "not-a-signed-token",
-    },
-  });
-  expect(await requireAccess(request, {})).toBe(false);
-  expect(
-    await requireAccess(request, {
-      ACCESS_TEAM_DOMAIN: "private.cloudflareaccess.com",
-      ACCESS_AUD: "test",
-      ALLOWED_EMAILS: "reader@example.com",
+it("rejects uploads, cross-site API use, and excessive per-client traffic", async () => {
+  const cache = {} as Cache,
+    next = async () => new Response();
+  const upload = await publicHandler(
+    new Request("https://readween.pages.dev/api/reader", {
+      method: "POST",
+      body: "file",
     }),
-  ).toBe(false);
+    cache,
+    next,
+  );
+  expect(upload.status).toBe(405);
+  const crossSite = await publicHandler(
+    new Request("https://readween.pages.dev/api/archive/42", {
+      headers: { "sec-fetch-site": "cross-site" },
+    }),
+    cache,
+    next,
+  );
+  expect(crossSite.status).toBe(403);
+  const limiter = new FreeRateLimiter(),
+    request = new Request("https://readween.pages.dev/api/archive/42", {
+      headers: { "cf-connecting-ip": "192.0.2.1" },
+    });
+  for (let i = 0; i < 480; i++) expect(limiter.allow(request, 0)).toBe(true);
+  expect(limiter.allow(request, 0)).toBe(false);
+  expect(limiter.allow(request, 60000)).toBe(true);
+  const other = new Request("https://readween.pages.dev/api/archive/42", {
+    headers: { "cf-connecting-ip": "192.0.2.2" },
+  });
+  expect(limiter.allow(other, 0)).toBe(true);
 });
 it("allows only specific comic hosts and blocks arbitrary, private and credential-bearing URLs", () => {
   for (const url of [

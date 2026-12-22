@@ -72,9 +72,29 @@ export async function sourceJson(url: string, cache: Cache) {
     throw new Error(
       `Comic source returned ${response.status}. Try again later.`,
     );
-  const bytes = await response.arrayBuffer();
-  if (bytes.byteLength > 2 * 1024 * 1024)
-    throw new Error("Comic source response is too large.");
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("Comic source returned no data.");
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 2 * 1024 * 1024)
+        throw new Error("Comic source response is too large.");
+      chunks.push(value);
+    }
+  } catch (error) {
+    await reader.cancel();
+    throw error;
+  }
+  const bytes = new Uint8Array(size);
+  let position = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, position);
+    position += chunk.byteLength;
+  }
   const data = JSON.parse(new TextDecoder().decode(bytes));
   await cache.put(
     url,

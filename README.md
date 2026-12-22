@@ -1,6 +1,6 @@
 # Ween
 
-A private web reading room inspired by [Yomu](https://github.com/ketiyohannes/yomu). Search GetComics, bookmark stories, make ordered reading lists, and read on a phone or computer. Production uses Cloudflare Pages and Free Functions, with archive processing in the browser. An optional Node backend is included for local development.
+A public web reading room inspired by [Yomu](https://github.com/ketiyohannes/yomu), available at **https://readween.pages.dev**. Search GetComics, bookmark stories, make ordered reading lists, and read on a phone or computer. Production uses Cloudflare Pages and Free Functions, with archive processing in the browser. An optional Node backend is included for local development.
 
 ## Run
 
@@ -56,11 +56,11 @@ The catalog is a third-party source, not a guaranteed API. Some file hosts requi
 
 ## Host it for your iPhone
 
-Production uses **Cloudflare Pages + Free Functions**, protected by **Cloudflare Access** email sign-in. No paid Containers, R2, D1, or other billable bindings are used. Free quotas still apply. Every route passes through the private gate. Missing or incorrect authentication settings deny access.
+Production uses **Cloudflare Pages + Free Functions** with public access and no sign-in. No paid Containers, R2, D1, or other billable bindings are used. Free quotas still apply; excessive traffic can interrupt service until the quota resets. API throttling and download-size limits reduce casual abuse. Every response retains security headers, and each visitor's library and device downloads remain in their own browser.
 
-Run `npm run build`, then use `scripts/deploy-private.mjs` with a private token file and the `CLOUDFLARE_ACCOUNT_ID` and `WEEN_OWNER_EMAIL` environment variables. The token needs Cloudflare Pages Edit, Access Apps/Policies Edit, and Access Organizations/Identity Providers Edit for the selected account. The script creates the private email-PIN policy, sets production/preview variables, configures quota failure to deny access, and deploys Pages. It never changes a billing plan. Tokens must not be committed or pasted into an issue, README, or chat.
+Run `npm run deploy:cloudflare` while signed in to Wrangler with Cloudflare Pages deployment permissions. The project name is `readween`, and the production branch is `main`. Configure production and preview environments with `fail_open: false` and the free 10 ms CPU limit. This deployment needs no Access setup, user email allowlist, paid service bindings, or extra API token. Deployment credentials must stay outside the repository.
 
-Runtime settings are `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, and `ALLOWED_EMAILS` (comma-separated exact email addresses). The hostname Access application must cover the production Pages domain. Access JWTs are independently verified in the middleware. Adding an invited reader requires updating both the Cloudflare Access policy and `ALLOWED_EMAILS`; changing just one does not grant access. Preview URLs remain blocked unless separately protected/configured.
+The public site is shareable by anyone. `robots.txt` and response headers request no indexing, but they do not make the URL secret. See [SECURITY.md](SECURITY.md) for the browser and server boundaries.
 
 For an **optional local Docker server**, run:
 
@@ -85,7 +85,7 @@ Environment settings (set by your shell/host; `.env.example` is an example, not 
 
 Cache sessions expire after six idle hours or can be evicted sooner to reclaim space. Active readers touch their sessions when requesting pages. Server restarts invalidate reader sessions; reopening the comic restores the browser’s reading position after preparing another copy. There are two preparation slots and a bounded queue. ZIP/RAR extraction has page/count/expanded-size limits, and remote fetches reject private network destinations and validate redirects.
 
-The optional local Node server has no login and must not be exposed publicly without equivalent access control. Production Pages uses the private, verified Access gate. See [SECURITY.md](SECURITY.md) for controls and practical limits.
+The optional local Node server is for local development. Production Pages uses the bounded public reader and its browser security controls. See [SECURITY.md](SECURITY.md) for controls and practical limits.
 
 ## Verify
 

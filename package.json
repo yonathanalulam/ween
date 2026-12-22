@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "concurrently -k \"tsx watch server/index.ts\" \"vite --host 0.0.0.0\"",
     "build": "tsc --noEmit && tsc -p edge/tsconfig.json --noEmit && vite build",
-    "deploy:cloudflare": "npm run build && wrangler pages deploy dist --project-name ween --branch main",
+    "deploy:cloudflare": "npm run build && wrangler pages deploy dist --project-name readween --branch main",
     "start": "tsx server/index.ts",
     "test": "vitest run",
     "test:e2e": "playwright test"
@@ -21,7 +21,6 @@
     "fflate": "^0.8.4",
     "helmet": "^8.1.0",
     "ipaddr.js": "^2.3.0",
-    "jose": "^6.3.1",
     "lucide-react": "^0.468.0",
     "node-html-parser": "^9.0.22",
     "node-unrar-js": "^2.0.2",

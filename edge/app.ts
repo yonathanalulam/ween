@@ -1,10 +1,4 @@
-import { createRemoteJWKSet, jwtVerify } from "jose";
 import { edgeCatalog, edgeComic } from "./catalog";
-export type EdgeEnv = {
-  ACCESS_TEAM_DOMAIN?: string;
-  ACCESS_AUD?: string;
-  ALLOWED_EMAILS?: string;
-};
 export const edgeHeaders: Record<string, string> = {
   "Content-Security-Policy":
     "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; font-src 'self'; manifest-src 'self'",
@@ -18,37 +12,29 @@ export const edgeHeaders: Record<string, string> = {
   "Strict-Transport-Security": "max-age=31536000",
   "Cache-Control": "private,no-cache",
   "X-DNS-Prefetch-Control": "off",
+  "X-Robots-Tag": "noindex, noarchive",
 };
-const keys = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
-export async function requireAccess(request: Request, env: EdgeEnv) {
-  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD || !env.ALLOWED_EMAILS)
-    return false;
-  if (!/^[a-z0-9-]+\.cloudflareaccess\.com$/.test(env.ACCESS_TEAM_DOMAIN))
-    return false;
-  const token = request.headers.get("cf-access-jwt-assertion");
-  if (!token || token.length > 16384) return false;
-  const issuer = `https://${env.ACCESS_TEAM_DOMAIN}`;
-  let jwks = keys.get(issuer);
-  if (!jwks) {
-    jwks = createRemoteJWKSet(new URL(`${issuer}/cdn-cgi/access/certs`));
-    keys.set(issuer, jwks);
-  }
-  try {
-    const { payload } = await jwtVerify(token, jwks, {
-      issuer,
-      audience: env.ACCESS_AUD,
-      algorithms: ["RS256"],
-    });
-    return (
-      typeof payload.email === "string" &&
-      env.ALLOWED_EMAILS.toLowerCase()
-        .split(",")
-        .map((s) => s.trim())
-        .includes(payload.email.toLowerCase())
-    );
-  } catch {
-    return false;
-  }
+function limitedStream(
+  body: ReadableStream<Uint8Array> | null,
+  maximum: number,
+) {
+  let size = 0;
+  return (
+    body?.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          size += chunk.byteLength;
+          if (size > maximum) {
+            controller.error(
+              new Error("Comic response exceeds the reading limit."),
+            );
+            return;
+          }
+          controller.enqueue(chunk);
+        },
+      }),
+    ) || null
+  );
 }
 export function safeUpstream(value: string) {
   const url = new URL(value);
@@ -140,7 +126,7 @@ export async function edgeApi(
       await response.body?.cancel();
       return new Response(null, { status: 404 });
     }
-    return new Response(response.body, {
+    return new Response(limitedStream(response.body, 12 * 1024 * 1024), {
       headers: {
         "Content-Type": response.headers.get("content-type")!,
         "Cache-Control": "private,max-age=86400",
@@ -201,5 +187,11 @@ export async function edgeApi(
     const value = response.headers.get(name);
     if (value) headers.set(name, value);
   }
-  return new Response(response.body, { status: response.status, headers });
+  return new Response(
+    limitedStream(
+      response.body,
+      response.status === 206 ? 34 * 1024 * 1024 : 96 * 1024 * 1024,
+    ),
+    { status: response.status, headers },
+  );
 }
