@@ -1,5 +1,12 @@
-const { withAppDelegate, withInfoPlist } = require('expo/config-plugins');
+const { withAppDelegate, withInfoPlist, withPodfile } = require('expo/config-plugins');
 module.exports = function withYomuBackground(config) {
+  config = withPodfile(config, config => {
+    if (!config.modResults.contents.includes("pod 'PLzmaSDK/Swift'")) {
+      if (!config.modResults.contents.includes('use_expo_modules!')) throw new Error('Could not locate the Expo CocoaPods target.');
+      config.modResults.contents = config.modResults.contents.replace('use_expo_modules!', `use_expo_modules!\n  pod 'PLzmaSDK/Swift', :git => 'https://github.com/OlehKulykov/PLzmaSDK.git', :commit => '85e47662833ef0e368ba5323becd32d3427aa0c9'`);
+    }
+    return config;
+  });
   config = withInfoPlist(config, config => {
     config.modResults.NSAppTransportSecurity = { NSAllowsArbitraryLoads: false };
     config.modResults.UIFileSharingEnabled = false;

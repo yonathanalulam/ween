@@ -42,7 +42,6 @@
     "react-native-screens": "~4.26.0",
     "react-native-webview": "13.16.1",
     "react-native-worklets": "0.10.1",
-    "ween": "file:..",
     "yomu-native": "file:modules/yomu-native",
     "zustand": "^5.0.8"
   },
