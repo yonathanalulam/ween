@@ -19,6 +19,12 @@ export default defineConfig({
       url: "http://127.0.0.1:3002/api/health",
       reuseExistingServer: !process.env.CI,
     },
+    {
+      command: "tsx tests/offline-server.ts",
+      env: { WEEN_TEST_BUNDLE: "ios", WEEN_TEST_PORT: "3003" },
+      url: "http://127.0.0.1:3003/api/health",
+      reuseExistingServer: !process.env.CI,
+    },
   ],
   projects: [
     {

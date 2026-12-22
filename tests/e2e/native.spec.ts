@@ -1,11 +1,26 @@
 import { test, expect } from "@playwright/test";
 import { pixel, zipFile } from "../fixtures";
 
-test.use({ baseURL: "http://127.0.0.1:3002" });
+test.use({ baseURL: "http://127.0.0.1:3003" });
 test.beforeEach(async ({ page, context }) => {
   await context.addCookies([
-    { name: "ween_test_browser", value: "1", url: "http://127.0.0.1:3002" },
+    { name: "ween_test_browser", value: "1", url: "http://127.0.0.1:3003" },
   ]);
+  await page.route("**/__nativefile/**", async (route) => {
+    const path = decodeURIComponent(
+      new URL(route.request().url()).pathname.slice("/__nativefile/".length),
+    );
+    const data = await page.evaluate(
+      (path) =>
+        JSON.parse(localStorage.getItem("test.native.files") || "{}")[path],
+      path,
+    );
+    await route.fulfill({
+      status: data ? 200 : 404,
+      contentType: "application/octet-stream",
+      body: data ? Buffer.from(data, "base64") : "Missing file",
+    });
+  });
   // Exercise the production Capacitor adapters. Only the OS plugin boundary is emulated.
   await page.addInitScript(() => {
     const win = window as any;
@@ -36,8 +51,7 @@ test.beforeEach(async ({ page, context }) => {
         methods: methods.map((name) => ({ name, rtype: "promise" })),
       })),
       convertFileSrc: (uri: string) => {
-        const files = read("files");
-        return `data:image/webp;base64,${files[uri.replace("file://", "")] || ""}`;
+        return `${location.origin}/__nativefile/${encodeURIComponent(uri.replace("file://", ""))}`;
       },
       nativePromise: async (plugin: string, method: string, options: any) => {
         if (plugin === "Preferences") {

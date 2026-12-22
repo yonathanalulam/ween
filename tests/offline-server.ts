@@ -3,6 +3,9 @@ import express from "express";
 import path from "node:path";
 import { comic, pixel, zipFile } from "./fixtures";
 const app = express();
+const bundle = path.resolve(
+  process.env.WEEN_TEST_BUNDLE === "ios" ? "dist-ios" : "dist",
+);
 app.use(express.json());
 app.get("/api/health", (_, res) => res.json({ ok: true }));
 app.get("/api/platform", (req, res) =>
@@ -59,8 +62,8 @@ app.get("/api/pages/slow/:page", (req, res) => {
     req.params.page === "2.png" ? 1800 : 0,
   );
 });
-app.use(express.static(path.resolve("dist")));
-app.get("/{*path}", (_, res) => res.sendFile(path.resolve("dist/index.html")));
-app.listen(3002, "127.0.0.1", () =>
-  console.log("Offline fixture origin ready on 3002"),
+app.use(express.static(bundle));
+app.get("/{*path}", (_, res) => res.sendFile(path.join(bundle, "index.html")));
+app.listen(Number(process.env.WEEN_TEST_PORT) || 3002, "127.0.0.1", () =>
+  console.log("Offline fixture origin ready"),
 );

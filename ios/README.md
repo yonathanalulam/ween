@@ -43,4 +43,6 @@ No Apple credentials, certificates or provisioning profiles are stored in the re
 
 ## Verification
 
-`npm test` covers native file commits/reopening, missing/truncated page detection, preservation of committed files after write failures, preference hydration and network restrictions. `npm run test:e2e` covers shared reading and offline behavior in Chrome and WebKit. The **iOS build** GitHub Actions workflow builds an unsigned simulator app with Apple's compiler; its artifact is for a Mac simulator, not an installable TestFlight IPA. Actual signing, an on-device offline acceptance test and App Store Connect upload require the Mac and Apple team above.
+`npm test` covers native file commits/reopening, missing/truncated page detection, preservation of committed files after write failures, preference hydration and network restrictions. Run `npm run build` and `npm run build:ios` before `npm run test:e2e`; it exercises shared reading and the packaged iOS interface/security policy in Chrome and WebKit, with the OS plugin boundary emulated. These tests verify native-adapter offline reopening, missing pages and personal file imports, but do not substitute for a physical iPhone.
+
+The **iOS build** GitHub Actions workflow builds an unsigned simulator app with Apple's compiler. It runs only while this repository is public, using standard free macOS runners, and does not upload stored build artifacts or enable any paid service. Actual signing, an on-device offline acceptance test and App Store Connect upload require the Mac and Apple team above.

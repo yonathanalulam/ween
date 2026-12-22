@@ -21,7 +21,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   simulator:
-    runs-on: macos-latest
+    if: github.event.repository.private == false
+    runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -44,8 +45,3 @@ jobs:
           -destination 'generic/platform=iOS Simulator'
           -derivedDataPath artifacts/ios-derived
           CODE_SIGNING_ALLOWED=NO build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Ween-simulator
-          path: artifacts/ios-derived/Build/Products/Debug-iphonesimulator/App.app
-          retention-days: 7

@@ -198,6 +198,25 @@ it("restores durable preferences and the reading screen before mounting the inte
   expect(mock.preferences.get("ween.library.v1")).toBe('{"page":19}');
 });
 
+it("preserves native progress when WebView storage is unavailable", async () => {
+  mock.preferences.set("ween.library.v1", '{"page":24}');
+  vi.stubGlobal("localStorage", {
+    getItem: () => {
+      throw new Error("Unavailable");
+    },
+    setItem: () => {
+      throw new Error("Full");
+    },
+  });
+  const { initializeNative, readSetting, saveSetting, flushSettings } =
+    await import("../src/native");
+  await initializeNative();
+  expect(readSetting("ween.library.v1")).toBe('{"page":24}');
+  saveSetting("ween.library.v1", '{"page":25}');
+  await flushSettings();
+  expect(mock.preferences.get("ween.library.v1")).toBe('{"page":25}');
+});
+
 it("uses the native HTTPS bridge for bounded archive ranges and rejects unrelated requests", async () => {
   mock.get.mockResolvedValue({
     status: 206,
