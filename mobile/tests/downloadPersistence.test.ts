@@ -2,6 +2,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DownloadJob, LibraryItem } from '../src/domain/models';
 
+vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
+vi.mock('expo-file-system/legacy', () => ({
+  documentDirectory: 'file:///var/mobile/Containers/Data/Application/BBBB-BBBB/Documents/',
+}));
+
 vi.mock('expo-sqlite', async () => {
   const { DatabaseSync } = await import('node:sqlite');
   const connection = new DatabaseSync(':memory:');
@@ -21,6 +26,7 @@ vi.mock('expo-sqlite', async () => {
 
 import { libraryRepository } from '../src/data/SQLiteLibraryRepository';
 import { getDatabase } from '../src/data/database';
+import { restoreLocalPaths } from '../src/services/library/restoreLocalPaths';
 
 const job: DownloadJob = {
   id: 'job', nativeId: '123', comicId: 'comic', title: 'Test #1',
@@ -58,5 +64,31 @@ describe('download and library SQL against the migrated database', () => {
     expect(await libraryRepository.listSuggestions()).toHaveLength(1);
     await libraryRepository.importItem({ ...item, pageCount: 15 });
     expect((await libraryRepository.getItem(item.id))?.pageCount).toBe(15);
+  });
+
+  it('repairs relocated iOS file records while retaining progress, lists and completed downloads', async () => {
+    const old = 'file:///private/var/mobile/Containers/Data/Application/AAAA-AAAA/Documents/';
+    const current = 'file:///var/mobile/Containers/Data/Application/BBBB-BBBB/Documents/';
+    const item: LibraryItem = {
+      id: 'offline', originalTitle: 'Saved #1', displayTitle: 'Saved #1',
+      archiveUri: old + 'Yomu/downloads/archives/book.cbz',
+      localCoverUri: old + 'covers/book.jpg', cacheDirectory: old + 'Yomu/pages/offline',
+      fileFormat: 'cbz', editionType: 'issue', pageCount: 40, currentPage: 19,
+      status: 'reading', addedAt: '2026-12-22', lastReadAt: '2026-12-23',
+    };
+    await libraryRepository.importItem(item);
+    await libraryRepository.saveDownload({ ...job, state: 'completed', progress: 1, destinationUri: item.archiveUri });
+    const db = await getDatabase();
+    await db.runAsync('INSERT INTO reading_lists(id, name, created_at, updated_at) VALUES (?, ?, ?, ?)', 'keep', 'My list', '2026-12-22', '2026-12-22');
+    await db.runAsync('INSERT INTO reading_list_items(list_id, library_item_id, position) VALUES (?, ?, ?)', 'keep', item.id, 3);
+    await restoreLocalPaths();
+    expect(await libraryRepository.getItem(item.id)).toMatchObject({
+      ...item, archiveUri: current + 'Yomu/downloads/archives/book.cbz',
+      localCoverUri: current + 'covers/book.jpg', cacheDirectory: current + 'Yomu/pages/offline',
+    });
+    expect((await libraryRepository.listDownloads())[0]).toMatchObject({
+      state: 'completed', progress: 1, destinationUri: current + 'Yomu/downloads/archives/book.cbz',
+    });
+    expect(await db.getFirstAsync('SELECT position FROM reading_list_items WHERE list_id = ?', 'keep')).toMatchObject({ position: 3 });
   });
 });

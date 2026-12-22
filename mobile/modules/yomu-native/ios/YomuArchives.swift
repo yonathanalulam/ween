@@ -117,6 +117,7 @@ enum YomuArchives {
             switch try format(url) {
             case "cbz", "epub":
                 let (archive, entries) = try zipEntries(url)
+                var expanded = 0
                 for entry in entries {
                     let output = destination.appendingPathComponent(entry.path)
                     try YomuFiles.manager.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -125,7 +126,8 @@ enum YomuArchives {
                     var written = 0
                     _ = try archive.extract(entry, consumer: { data in
                         written += data.count
-                        guard written <= YomuFiles.maxPage else { throw YomuFiles.error("Page extraction limit exceeded.") }
+                        expanded += data.count
+                        guard written <= YomuFiles.maxPage, expanded <= YomuFiles.maxTotal else { throw YomuFiles.error("Page or archive extraction limit exceeded.") }
                         try file.write(contentsOf: data)
                     })
                 }
