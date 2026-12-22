@@ -263,36 +263,56 @@ export function OfflineManager() {
           </span>
         </div>
       )}
-      <div className="install-guide">
-        <span className="eyebrow">AT HOME ON YOUR HOME SCREEN</span>
-        <ol>
-          <li>Open the secure website in Safari.</li>
-          <li>
-            Tap Share, then <strong>Add to Home Screen</strong>.
-          </li>
-          <li>
-            Enable <strong>Open as Web App</strong>, then Add.
-          </li>
-          <li>Open Ween from its new icon and download your comics there.</li>
-        </ol>
-        <p>
-          This creates an app icon, not a live widget. Keep the app open during
-          the first download. iOS can pause background work.
-        </p>
-        <p>
-          Website data can still be cleared by you or your browser. A Home
-          Screen app and persistent storage improve retention; they are not a
-          permanent backup.
-        </p>
-        <a
-          className="text-link"
-          href="https://support.apple.com/guide/iphone/iphea86e5236/ios"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Apple’s Home Screen instructions <ArrowUpRight size={14} />
-        </a>
-      </div>
+      {isNative ? (
+        <div className="install-guide">
+          <span className="eyebrow">READY WHEN YOU ARE</span>
+          <p>
+            Wait for “Kept on this device”, then your comic is ready without a
+            connection. Ween returns to your saved reading screen and page when
+            you open it again.
+          </p>
+          <p>
+            Keep Ween open while a comic saves. If you leave the app, resume its
+            download here; pages already saved stay on your device.
+          </p>
+          <p>
+            Install TestFlight updates over the existing app to retain your
+            library. Deleting Ween removes its downloads. Export a library
+            backup before changing devices.
+          </p>
+        </div>
+      ) : (
+        <div className="install-guide">
+          <span className="eyebrow">AT HOME ON YOUR HOME SCREEN</span>
+          <ol>
+            <li>Open the secure website in Safari.</li>
+            <li>
+              Tap Share, then <strong>Add to Home Screen</strong>.
+            </li>
+            <li>
+              Enable <strong>Open as Web App</strong>, then Add.
+            </li>
+            <li>Open Ween from its new icon and download your comics there.</li>
+          </ol>
+          <p>
+            This creates an app icon, not a live widget. Keep the app open
+            during the first download. iOS can pause background work.
+          </p>
+          <p>
+            Website data can still be cleared by you or your browser. A Home
+            Screen app and persistent storage improve retention; they are not a
+            permanent backup.
+          </p>
+          <a
+            className="text-link"
+            href="https://support.apple.com/guide/iphone/iphea86e5236/ios"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Apple’s Home Screen instructions <ArrowUpRight size={14} />
+          </a>
+        </div>
+      )}
     </section>
   );
 }

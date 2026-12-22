@@ -1335,8 +1335,8 @@ function App() {
                     Keep your collection
                   </h2>
                   <p>
-                    Bookmarks, reading lists, and progress are saved in this
-                    browser. Export a backup to keep a copy or move them to
+                    Bookmarks, reading lists, and progress are saved on this
+                    device. Export a backup to keep a copy or move them to
                     another device. No account needed.
                   </p>
                   <div className="backup-stats">

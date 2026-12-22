@@ -94,6 +94,7 @@ The optional local Node server is for local development. Production Pages uses t
 ```sh
 npm test
 npm run build
+npm run build:ios
 npx playwright install chromium webkit
 npm run test:e2e
 ```
