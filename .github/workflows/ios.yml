@@ -1,19 +1,6 @@
-name: iOS build
+name: Legacy web-shell iOS (manual)
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      [
-        "ios/**",
-        "src/**",
-        "public/**",
-        "package*.json",
-        "capacitor.config.ts",
-        "vite.config.ts",
-        "index.html",
-        ".github/workflows/ios.yml",
-      ]
 permissions:
   contents: read
 concurrency:

@@ -32,7 +32,12 @@ enum YomuArchives {
     }
     static func rar(_ url: URL, _ destination: URL?, _ password: String?) throws -> Int {
         var message = [CChar](repeating: 0, count: 1024)
-        let count = YomuReadRAR(url.path, password, destination?.path, &message, message.count)
+        let count = url.path.withCString { path in
+            (password ?? "").withCString { secret in
+                if let destination { return destination.path.withCString { target in YomuReadRAR(path, secret, target, &message, 1024) } }
+                return YomuReadRAR(path, secret, nil, &message, 1024)
+            }
+        }
         guard count >= 0 else { throw YomuFiles.error(String(cString: message)) }
         return Int(count)
     }

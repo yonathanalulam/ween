@@ -42,10 +42,13 @@ int CALLBACK callback(UINT message, LPARAM data, LPARAM first, LPARAM second) {
       memcpy(reinterpret_cast<void *>(first), wide.c_str(), (wide.size() + 1) * sizeof(wchar_t)); return 1;
     } catch (...) { return -1; }
   }
-  if (message == UCM_CHANGEVOLUME) {
+  if (message == UCM_CHANGEVOLUME || message == UCM_CHANGEVOLUMEW) {
     // UnRAR can locate adjacent multipart files, but never another sandbox path.
     std::error_code error;
-    auto next = std::filesystem::weakly_canonical(reinterpret_cast<const char *>(first), error);
+    std::string filename;
+    try { filename = message == UCM_CHANGEVOLUME ? reinterpret_cast<const char *>(first) : std::wstring_convert<std::codecvt_utf8<wchar_t>>().to_bytes(reinterpret_cast<const wchar_t *>(first)); }
+    catch (...) { return -1; }
+    auto next = std::filesystem::weakly_canonical(filename, error);
     if (error || next.parent_path().string() != context.parent) return -1;
     return std::filesystem::is_regular_file(next) ? 1 : -1;
   }

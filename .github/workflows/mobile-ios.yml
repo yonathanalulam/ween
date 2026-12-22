@@ -35,6 +35,8 @@ jobs:
           XCODE_PATH=$(find /Applications -maxdepth 1 -name 'Xcode_*.app' | sort -V | tail -1)
           if [ -n "$XCODE_PATH" ]; then sudo xcode-select --switch "$XCODE_PATH/Contents/Developer"; fi
           xcodebuild -version
+      - name: Test native ZIP and RAR engines
+        run: swift test --package-path mobile/modules/yomu-native
       - name: Generate native iOS project
         working-directory: mobile
         run: npm run prebuild:ios

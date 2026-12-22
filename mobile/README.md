@@ -27,6 +27,8 @@ open Ween.xcworkspace
 
 Select the app target, your friend's Apple team and an available bundle ID in Signing & Capabilities. Keep `mobile/app.json`'s bundle identifier synchronized. Use a stable identifier for updates, run the on-device acceptance checks below, then archive a **Release** build and upload it to App Store Connect/TestFlight. Release builds bundle the app; Metro or the website is not needed. TestFlight builds expire after 90 days; an invited external beta requires Apple's review. No App Store publication is required.
 
+For a standalone on-device test from Xcode, set **Edit Scheme → Run → Build Configuration → Release**. The development configuration expects Metro and is not the offline distribution build.
+
 ## Acceptance before distribution
 
 Verify on an iPhone: download, pause/cancel/retry, Wi-Fi-only mode, putting the app in the background, relaunch reconciliation, CBZ reading during download and transition to the full saved copy, airplane-mode reopening at the saved page, import and extraction of every supported archive type, correct/incorrect passwords, multipart RAR imports, grouping/lists and panel mode. Verify unsupported or interrupted copies remain downloadable without silently losing library progress. iOS controls background scheduling and cancels background transfers when a user explicitly force-quits the app; retries must respect that platform behavior.

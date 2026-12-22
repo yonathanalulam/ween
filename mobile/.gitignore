@@ -9,6 +9,7 @@ modules/*/android/build/
 *.keystore
 .DS_Store
 coverage/
+modules/*/.build/
 ios/Pods/
 ios/build/
 ios/.xcode.env.local
