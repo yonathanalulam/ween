@@ -1,0 +1,59 @@
+name: Native mobile iOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["mobile/**", ".github/workflows/mobile-ios.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: native-mobile-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    if: github.event.repository.private == false
+    runs-on: macos-15-intel
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install app dependencies
+        working-directory: mobile
+        run: npm ci --legacy-peer-deps
+      - name: Check original app logic
+        working-directory: mobile
+        run: |
+          npm run typecheck
+          npm test
+          npm run export:ios
+      - name: Select newest installed Xcode
+        run: |
+          XCODE_PATH=$(find /Applications -maxdepth 1 -name 'Xcode_*.app' | sort -V | tail -1)
+          if [ -n "$XCODE_PATH" ]; then sudo xcode-select --switch "$XCODE_PATH/Contents/Developer"; fi
+          xcodebuild -version
+      - name: Generate native iOS project
+        working-directory: mobile
+        run: npm run prebuild:ios
+      - name: Install native libraries
+        working-directory: mobile/ios
+        run: pod install
+      - name: Build bundled React Native app
+        run: >-
+          xcodebuild -workspace mobile/ios/Ween.xcworkspace -scheme Ween
+          -configuration Release -sdk iphonesimulator
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath artifacts/native-mobile
+          CODE_SIGNING_ALLOWED=NO build
+      - name: Save generated Xcode project after a successful build
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add mobile/ios
+          if ! git diff --cached --quiet; then
+            git commit -m 'Generate verified React Native iOS project'
+            git push origin HEAD:main
+          fi

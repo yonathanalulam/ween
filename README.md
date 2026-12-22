@@ -1,6 +1,6 @@
 # Ween
 
-The iPhone/iPad project and TestFlight upload instructions are in [ios/README.md](ios/README.md). Run `npm run ios:sync` to package the interface and native plugins, then open the project on a Mac with Xcode. The web deployment remains available separately.
+The native iPhone/iPad port of the original Yomu app is in [mobile/README.md](mobile/README.md). It retains the original React Native interface and fetches comics directly. The earlier web-based iOS prototype remains under `ios/` for reference; use `mobile/` for the Android-equivalent app. The web deployment remains available separately.
 
 A public web reading room inspired by [Yomu](https://github.com/ketiyohannes/yomu), available at **https://readween.pages.dev**. Search GetComics, bookmark stories, make ordered reading lists, and read on a phone or computer. Production uses Cloudflare Pages and Free Functions, with archive processing in the browser. An optional Node backend is included for local development.
 

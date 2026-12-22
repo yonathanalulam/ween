@@ -1,0 +1,36 @@
+# Ween native mobile — the Yomu port
+
+This is the original React Native/Expo app from `ketiyohannes/yomu`, baseline commit `6850cac1a48bfbf08f1f7f28c85dd5696e339142`, with native iOS implementations added. It is separate from the React website and its earlier Capacitor shell. The original mobile screens, SQLite library, grouping logic, reading lists, reader gestures and panel mode are retained.
+
+The app fetches GetComics directly, downloads files directly from source hosts, and reads the saved archives on-device. It does not fetch comics through `readween.pages.dev` or depend on that website to launch or read.
+
+## iOS implementation
+
+- OS-owned background transfers use `URLSession` and durable job records, replacing Android DownloadManager. Wi-Fi-only transfers use iOS network constraints. Relaunching reconnects to the same background sessions. The AppDelegate plugin routes session completion to its owner.
+- Full original archives, extracted pages and panel caches persist in private app documents excluded from iCloud backup. Existing complete-page manifests avoid re-extraction on each launch. SQLite retains the library, lists, series and reading progress.
+- Direct CBZ reading uses native byte-range requests, ZIP-directory bounds checks, Deflate decoding and CRC verification. It retains local pages while the complete archive downloads.
+- CBZ/ZIP/EPUB use ZIPFoundation, RAR4/RAR5 use a bounded read-only bridge to vendored UnRAR 7.30, 7z uses PLzmaSDK, PDF uses PDFKit, and image/folder imports use local files. Archive paths, symlinks, entry counts and extraction sizes are checked.
+- Original host-verification screens use isolated WebViews. iOS file-download events and the shared cookie store connect them to the downloader. Camera/media capture and file access are disabled in these host views.
+
+## Build on a Mac
+
+```sh
+cd mobile
+npm ci --legacy-peer-deps
+npm run typecheck
+npm test
+npm run prebuild:ios
+cd ios
+pod install
+open Ween.xcworkspace
+```
+
+Select the app target, your friend's Apple team and an available bundle ID in Signing & Capabilities. Keep `mobile/app.json`'s bundle identifier synchronized. Use a stable identifier for updates, run the on-device acceptance checks below, then archive a **Release** build and upload it to App Store Connect/TestFlight. Release builds bundle the app; Metro or the website is not needed. TestFlight builds expire after 90 days; an invited external beta requires Apple's review. No App Store publication is required.
+
+## Acceptance before distribution
+
+Verify on an iPhone: download, pause/cancel/retry, Wi-Fi-only mode, putting the app in the background, relaunch reconciliation, CBZ reading during download and transition to the full saved copy, airplane-mode reopening at the saved page, import and extraction of every supported archive type, correct/incorrect passwords, multipart RAR imports, grouping/lists and panel mode. Verify unsupported or interrupted copies remain downloadable without silently losing library progress. iOS controls background scheduling and cancels background transfers when a user explicitly force-quits the app; retries must respect that platform behavior.
+
+The free public GitHub macOS workflow checks the shared app, generates and compiles the Xcode project, and commits generated project files only after a successful build. It does not upload billable stored build artifacts or access Apple credentials. Generated project files may therefore be absent until that check succeeds. A successful compile does not substitute for the physical-device checks above.
+
+Vendored UnRAR sources retain their original license in `modules/yomu-native/ios/Vendor/unrar/license.txt`. They are from `mtgto/Unrar.swift`'s bundled UnRAR 7.30 source tree. Other library licenses are supplied by CocoaPods.
