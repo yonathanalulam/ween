@@ -1,0 +1,56 @@
+name: Saved comic persistence (compiled baseline)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: saved-comic-baseline
+  cancel-in-progress: true
+jobs:
+  reader:
+    if: github.event.repository.private == false
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require the application sources of the compiled baseline
+        run: |
+          # This cache was first written by c02b56c's successful Release build.
+          # Refuse to validate another app revision with that binary. New app
+          # code must use the full Native mobile iOS workflow instead.
+          git diff --exit-code c02b56c HEAD -- mobile ':!mobile/README.md' ':!mobile/scripts/**' ':!mobile/tests/**' ':!mobile/.gitignore'
+      - name: Start simulator
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_26.6.app/Contents/Developer
+          DEVICE=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; devices=json.load(sys.stdin)["devices"]; print(next(d["udid"] for group in devices.values() for d in group if d["isAvailable"] and d["name"].startswith("iPhone")))')
+          echo "WEEN_SIMULATOR_ID=$DEVICE" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE"
+      - uses: actions/cache/restore@v4
+        id: compiled
+        with:
+          path: artifacts/native-mobile/Build
+          key: native-ios-xcode26.6-x86-v2-${{ hashFiles('mobile/package-lock.json') }}
+      - name: Require the compiled app
+        run: |
+          test '${{ steps.compiled.outputs.cache-hit }}' = true
+          test -d artifacts/native-mobile/Build/Products/Release-iphonesimulator/Ween.app
+      - name: Verify local reading and update persistence
+        timeout-minutes: 15
+        run: |
+          DEVICE="$WEEN_SIMULATOR_ID"
+          native_diagnostics() {
+            xcrun simctl spawn "$DEVICE" log show --style compact --last 2m --predicate 'process == "Ween"' || true
+            find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 -name 'Ween*.ips' -mmin -15 -exec cat {} \; || true
+          }
+          trap native_diagnostics ERR
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" artifacts/native-mobile/Build/Products/Release-iphonesimulator/Ween.app
+          LAUNCH=$(xcrun simctl launch "$DEVICE" com.ween.reader)
+          echo "$LAUNCH"
+          APP_PID=$(echo "$LAUNCH" | awk '{print $NF}')
+          sleep 12
+          kill -0 "$APP_PID"
+          python3 mobile/scripts/check_ios_offline.py "$DEVICE" artifacts/native-mobile/Build/Products/Release-iphonesimulator/Ween.app
+          xcrun simctl shutdown "$DEVICE"
