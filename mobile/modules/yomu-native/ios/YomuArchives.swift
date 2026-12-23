@@ -172,9 +172,9 @@ enum YomuArchives {
             try autoreleasepool {
                 guard let page = document.page(at: index) else { throw YomuFiles.error("Missing PDF page.") }
                 let bounds = page.bounds(for: .mediaBox)
-                guard bounds.width > 0, bounds.height > 0 else { throw YomuFiles.error("Invalid PDF dimensions.") }
+                guard bounds.width.isFinite, bounds.height.isFinite, bounds.width > 0, bounds.height > 0 else { throw YomuFiles.error("Invalid PDF dimensions.") }
                 let scale = min(2400 / bounds.width, 12000 / bounds.height, 3)
-                let size = CGSize(width: bounds.width * scale, height: bounds.height * scale)
+                let size = CGSize(width: max(1, ceil(bounds.width * scale)), height: max(1, ceil(bounds.height * scale)))
                 let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = true
                 let data = UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.95) { context in
                     UIColor.white.setFill(); context.fill(CGRect(origin: .zero, size: size))

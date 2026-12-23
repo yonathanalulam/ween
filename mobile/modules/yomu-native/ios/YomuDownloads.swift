@@ -102,13 +102,14 @@ public final class YomuDownloads: NSObject, URLSessionDownloadDelegate {
     public func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
         guard let id = downloadTask.taskDescription else { return }
         lock.lock(); defer { lock.unlock() }
+        guard jobs[id]?.state != "cancelled" else { return }
         jobs[id]?.state = "running"; jobs[id]?.downloaded = totalBytesWritten; jobs[id]?.total = max(0, totalBytesExpectedToWrite)
         if Date().timeIntervalSince(lastPersist) > 0.8 { try? persist() }
     }
     public func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         guard let id = downloadTask.taskDescription else { return }
         lock.lock(); defer { lock.unlock() }
-        guard let record = jobs[id], let destination = URL(string: record.destination) else { return }
+        guard let record = jobs[id], record.state != "cancelled", let destination = URL(string: record.destination) else { return }
         do {
             guard let response = downloadTask.response as? HTTPURLResponse, (200...299).contains(response.statusCode) else { throw YomuFiles.error("The file server denied this download. Try another copy.") }
             let type = response.mimeType?.lowercased() ?? ""
