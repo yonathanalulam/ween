@@ -48,7 +48,9 @@ jobs:
           -configuration Release -sdk iphonesimulator
           -destination 'generic/platform=iOS Simulator'
           -derivedDataPath artifacts/native-mobile
-          CODE_SIGNING_ALLOWED=NO build
+          -jobs 2 ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES
+          SWIFT_ENABLE_EXPLICIT_MODULES=NO CLANG_ENABLE_EXPLICIT_MODULES=NO
+          COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO build
       - name: Launch and reopen the standalone Release app
         run: |
           DEVICE=$(xcrun simctl list devices available --json | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const d=Object.values(JSON.parse(s).devices).flat().find(d=>d.isAvailable&&d.name.startsWith("iPhone"));if(!d)process.exit(1);console.log(d.udid)})')

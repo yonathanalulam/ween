@@ -1,5 +1,13 @@
-const { withAppDelegate, withInfoPlist, withPodfile } = require('expo/config-plugins');
+const { withAppDelegate, withInfoPlist, withPodfile, withXcodeProject } = require('expo/config-plugins');
 module.exports = function withYomuBackground(config) {
+  config = withXcodeProject(config, config => {
+    for (const entry of Object.values(config.modResults.pbxXCBuildConfigurationSection())) {
+      if (!entry || typeof entry !== 'object' || !entry.buildSettings) continue;
+      entry.buildSettings.SWIFT_ENABLE_EXPLICIT_MODULES = 'NO';
+      entry.buildSettings.CLANG_ENABLE_EXPLICIT_MODULES = 'NO';
+    }
+    return config;
+  });
   config = withPodfile(config, config => {
     if (!config.modResults.contents.includes("pod 'PLzmaSDK/Swift'")) {
       if (!config.modResults.contents.includes('use_expo_modules!')) throw new Error('Could not locate the Expo CocoaPods target.');
@@ -15,6 +23,14 @@ module.exports = function withYomuBackground(config) {
     if File.exist?(yomu_plzma)
       File.chmod(0644, yomu_plzma)
       File.write(yomu_plzma, File.read(yomu_plzma).gsub('@retroactive ', ''))
+    end
+    # Use implicit modules for the SDK 57 Swift/C++ dependency graph. Explicit
+    # UIKit module scanning stalled a clean Xcode 26.6 build on the CI runner.
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |configuration|
+        configuration.build_settings['SWIFT_ENABLE_EXPLICIT_MODULES'] = 'NO'
+        configuration.build_settings['CLANG_ENABLE_EXPLICIT_MODULES'] = 'NO'
+      end
     end
 `);
     }
