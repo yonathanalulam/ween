@@ -13,7 +13,7 @@ jobs:
   native:
     if: github.event.repository.private == false
     runs-on: macos-26-intel
-    timeout-minutes: 55
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,6 +34,11 @@ jobs:
         run: |
           sudo xcode-select --switch /Applications/Xcode_26.6.app/Contents/Developer
           xcodebuild -version
+      - name: Start iPhone simulator migration early
+        run: |
+          DEVICE=$(xcrun simctl list devices available --json | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const d=Object.values(JSON.parse(s).devices).flat().find(d=>d.isAvailable&&d.name.startsWith("iPhone"));if(!d)process.exit(1);console.log(d.udid)})')
+          echo "WEEN_SIMULATOR_ID=$DEVICE" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE"
       - name: Test native ZIP and RAR engines
         run: swift test --package-path mobile/modules/yomu-native
       - name: Generate native iOS project
@@ -74,13 +79,12 @@ jobs:
       - name: Launch and reopen the standalone Release app
         timeout-minutes: 10
         run: |
-          DEVICE=$(xcrun simctl list devices available --json | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const d=Object.values(JSON.parse(s).devices).flat().find(d=>d.isAvailable&&d.name.startsWith("iPhone"));if(!d)process.exit(1);console.log(d.udid)})')
+          DEVICE="$WEEN_SIMULATOR_ID"
           native_diagnostics() {
             xcrun simctl spawn "$DEVICE" log show --style compact --last 2m --predicate 'process == "Ween"' || true
             find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 -name 'Ween*.ips' -mmin -15 -exec cat {} \; || true
           }
           trap native_diagnostics ERR
-          xcrun simctl boot "$DEVICE"
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl install "$DEVICE" artifacts/native-mobile/Build/Products/Release-iphonesimulator/Ween.app
           LAUNCH=$(xcrun simctl launch "$DEVICE" com.ween.reader)
