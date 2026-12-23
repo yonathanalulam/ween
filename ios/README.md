@@ -1,6 +1,6 @@
 # Ween for iPhone and iPad
 
-**Earlier web-based prototype.** The original Android app is now being ported in [mobile/README.md](../mobile/README.md). Use that project for the native Yomu interface and direct downloads. The instructions below describe the earlier Capacitor prototype.
+**Earlier web-based prototype.** The native port of the original Android app is in [mobile/README.md](../mobile/README.md). Use that project for the native Yomu interface, direct downloads and persistent offline reading. The instructions below describe the earlier Capacitor prototype.
 
 The Xcode project is `App/App.xcodeproj`. It bundles Ween's interface, fonts, archive worker and RAR runtime in the app. It does not load the deployed website as its interface. Discovery and remote reading use the existing free HTTPS reading API at `https://readween.pages.dev`.
 

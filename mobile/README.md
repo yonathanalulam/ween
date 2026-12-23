@@ -14,7 +14,7 @@ The app fetches GetComics directly, downloads files directly from source hosts, 
 
 ## Build on a Mac
 
-Use Xcode 26.6 (the CI toolchain), Node 22 and CocoaPods. The original Expo SDK 57 requires Xcode 26.4 or newer.
+The app requires iOS 16.4 or newer. Use Xcode 26.6 (the CI toolchain), Node 22 and CocoaPods. The original Expo SDK 57 requires Xcode 26.4 or newer.
 
 ```sh
 cd mobile
@@ -34,6 +34,10 @@ For the first upload, create the app record in App Store Connect using that same
 For a standalone on-device test from Xcode, set **Edit Scheme → Run → Build Configuration → Release**. The development configuration expects Metro and is not the offline distribution build.
 
 ## Acceptance before distribution
+
+Validated on 2026-12-23: 39 shared-app tests passed (one upstream test remains skipped), seven native archive/path tests passed, and the standalone Release app compiled, launched and reopened in an iPhone simulator. See the [Release build and launch run](https://github.com/yonathanalulam/ween/actions/runs/51216793166).
+
+The [saved-comic runtime check](https://github.com/yonathanalulam/ween/actions/runs/51424412186) passed with a generated three-page CBZ that has no remote source. The real reader opened at saved page 2, retained the position after an in-place app update, and reused the existing extracted pages without changing their timestamps. This check reuses the compiled baseline and refuses to run if application sources differ from that baseline; only documentation and test-harness changes are excluded from the comparison.
 
 Verify on an iPhone: download, pause/cancel/retry, Wi-Fi-only mode, putting the app in the background, relaunch reconciliation, CBZ reading during download and transition to the full saved copy, airplane-mode reopening at the saved page, import and extraction of every supported archive type, correct/incorrect passwords, multipart RAR imports, grouping/lists and panel mode. Verify unsupported or interrupted copies remain downloadable without silently losing library progress. iOS controls background scheduling and cancels background transfers when a user explicitly force-quits the app; retries must respect that platform behavior.
 
