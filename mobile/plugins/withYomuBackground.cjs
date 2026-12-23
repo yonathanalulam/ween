@@ -45,7 +45,8 @@ module.exports = function withYomuBackground(config) {
   return withAppDelegate(config, config => {
     if (config.modResults.language !== 'swift') throw new Error('Yomu requires the Swift Expo AppDelegate.');
     let code = config.modResults.contents;
-    if (!code.includes('import YomuNative')) code = 'import YomuNative\n' + code;
+    if (!code.includes('import YomuNative')) code = 'internal import YomuNative\n' + code;
+    code = code.replace(/^import YomuNative$/m, 'internal import YomuNative');
     if (!code.includes('// Yomu background URLSession ownership')) {
       const marker = /((?:public )?class AppDelegate[^\{]*\{)/;
       if (!marker.test(code)) throw new Error('Could not locate the Expo AppDelegate class.');
