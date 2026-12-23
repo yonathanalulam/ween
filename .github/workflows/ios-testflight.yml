@@ -1,0 +1,138 @@
+name: Upload iOS to TestFlight
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: Bundle ID registered in your Apple account (keep the same for updates)
+        required: true
+        default: com.ween.reader
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: testflight-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  upload:
+    # Standard public-repository runners are free. Do not substitute a larger runner.
+    if: github.event.repository.private == false
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    env:
+      CI: '1'
+      BUNDLE_ID: ${{ inputs.bundle_id }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate settings and required secrets
+        env:
+          P12: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_PROFILE_BASE64 }}
+          ISSUER: ${{ secrets.APPSTORE_ISSUER_ID }}
+          KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+        run: |
+          node <<'NODE'
+          for (const name of ['APPLE_TEAM_ID','P12','P12_PASSWORD','PROFILE','ISSUER','KEY_ID','PRIVATE_KEY']) {
+            if (!process.env[name]) throw new Error(`Missing required secret: ${name}`);
+          }
+          if (!/^[A-Z0-9]{10}$/.test(process.env.APPLE_TEAM_ID)) throw new Error('Invalid team ID');
+          if (!/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+){2,}$/.test(process.env.BUNDLE_ID)) throw new Error('Invalid bundle ID');
+          NODE
+      - name: Prepare app and native libraries
+        working-directory: mobile
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_26.6.app/Contents/Developer
+          npm ci --legacy-peer-deps
+          npm run typecheck
+          npm test
+          node <<'NODE'
+          const fs = require('fs');
+          const config = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+          config.expo.ios.bundleIdentifier = process.env.BUNDLE_ID;
+          config.expo.ios.buildNumber = process.env.BUILD_NUMBER;
+          fs.writeFileSync('app.json', JSON.stringify(config, null, 2));
+          NODE
+          npm run prebuild:ios
+          cd ios
+          pod install
+      - name: Install signing credentials in temporary keychain
+        env:
+          P12: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_PROFILE_BASE64 }}
+        run: |
+          umask 077
+          python3 <<'PY'
+          import os, base64
+          from pathlib import Path
+          root = Path(os.environ['RUNNER_TEMP'])
+          for name, secret in [('ween.p12', 'P12'), ('ween.mobileprovision', 'PROFILE')]:
+              (root / name).write_bytes(base64.b64decode(os.environ[secret], validate=True))
+          PY
+          KEYCHAIN="$RUNNER_TEMP/ween-signing.keychain-db"
+          PASSWORD=$(openssl rand -hex 32)
+          security create-keychain -p "$PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/ween.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN" >/dev/null
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -k "$PASSWORD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" "$HOME/Library/Keychains/login.keychain-db"
+          security cms -D -i "$RUNNER_TEMP/ween.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          python3 <<'PY'
+          import os, plistlib, datetime, re
+          from pathlib import Path
+          root = Path(os.environ['RUNNER_TEMP'])
+          profile = plistlib.loads((root / 'profile.plist').read_bytes())
+          team, bundle = os.environ['APPLE_TEAM_ID'], os.environ['BUNDLE_ID']
+          assert team in profile['TeamIdentifier'], 'Profile belongs to a different team'
+          assert profile['ExpirationDate'] > datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None), 'Profile expired'
+          assert not profile.get('ProvisionedDevices') and not profile.get('ProvisionsAllDevices'), 'Use an App Store Connect distribution profile'
+          entitlements = profile['Entitlements']
+          assert not entitlements.get('get-task-allow'), 'Development profile is not accepted'
+          assert entitlements['application-identifier'] in [p + '.' + bundle for p in profile['ApplicationIdentifierPrefix']], 'Bundle ID does not match profile'
+          uuid = profile['UUID']
+          assert re.fullmatch(r'[A-Fa-f0-9-]{36}', uuid), 'Invalid profile UUID'
+          for directory in [Path.home() / 'Library/MobileDevice/Provisioning Profiles', Path.home() / 'Library/Developer/Xcode/UserData/Provisioning Profiles']:
+              directory.mkdir(parents=True, exist_ok=True)
+              (directory / (uuid + '.mobileprovision')).write_bytes((root / 'ween.mobileprovision').read_bytes())
+          with open(os.environ['GITHUB_ENV'], 'a') as env:
+              env.write('PROFILE_UUID=' + uuid + '\n')
+          options = dict(method='app-store-connect', teamID=team, signingStyle='manual', signingCertificate='Apple Distribution', provisioningProfiles={bundle: uuid}, manageAppVersionAndBuildNumber=False)
+          (root / 'ExportOptions.plist').write_bytes(plistlib.dumps(options))
+          PY
+          node mobile/scripts/configure-ios-signing.cjs
+      - name: Archive native iPhone Release app
+        run: >-
+          xcodebuild -workspace mobile/ios/Ween.xcworkspace -scheme Ween
+          -configuration Release -sdk iphoneos -destination 'generic/platform=iOS'
+          -archivePath "$RUNNER_TEMP/Ween.xcarchive" -derivedDataPath "$RUNNER_TEMP/DerivedData"
+          -jobs 2 SWIFT_ENABLE_EXPLICIT_MODULES=NO CLANG_ENABLE_EXPLICIT_MODULES=NO
+          COMPILER_INDEX_STORE_ENABLE=NO archive
+      - name: Export signed app
+        run: |
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Ween.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/ipa"
+          test -f "$RUNNER_TEMP/ipa/Ween.ipa"
+      - name: Upload to your App Store Connect account
+        uses: Apple-Actions/upload-testflight-build@665328adbecbc3ad929d3da710696d928b8a7ba9 # v5
+        with:
+          app-path: ${{ runner.temp }}/ipa/Ween.ipa
+          issuer-id: ${{ secrets.APPSTORE_ISSUER_ID }}
+          api-key-id: ${{ secrets.APPSTORE_API_KEY_ID }}
+          api-private-key: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+          wait-for-processing: 'false'
+      - name: Remove temporary credentials
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/ween-signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/ween.p12" "$RUNNER_TEMP/ween.mobileprovision" "$RUNNER_TEMP/profile.plist" "$RUNNER_TEMP/ExportOptions.plist"
+          if [ -n "${PROFILE_UUID:-}" ]; then
+            rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+            rm -f "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+          fi

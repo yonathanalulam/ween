@@ -4,6 +4,8 @@ This is the original React Native/Expo app from `ketiyohannes/yomu`, baseline co
 
 The app fetches GetComics directly, downloads files directly from source hosts, and reads the saved archives on-device. It does not fetch comics through `readween.pages.dev` or depend on that website to launch or read.
 
+For TestFlight **without owning a Mac**, follow [the GitHub Actions setup guide](TESTFLIGHT_GITHUB.md). Your friend can keep all signing credentials in their own fork and trigger the hosted Mac build manually.
+
 ## iOS implementation
 
 - OS-owned background transfers use `URLSession` and durable job records, replacing Android DownloadManager. Wi-Fi-only transfers use iOS network constraints. Relaunching reconnects to the same background sessions. The AppDelegate plugin routes session completion to its owner.
