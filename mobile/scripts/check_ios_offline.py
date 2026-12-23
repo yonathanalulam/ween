@@ -1,5 +1,6 @@
 """Exercise the real Release reader with generated local content in Simulator."""
 import json
+import base64
 import pathlib
 import sqlite3
 import struct
@@ -85,7 +86,7 @@ def main(device, app):
                    (ITEM, "Offline fixture #1", "Offline fixture #1", archive.as_uri(), cover.as_uri(), "2026-12-23"))
         # No source ID, source URL, or remote cover exists: this fixture cannot
         # be fetched again from a website or download host.
-    sim(device, "openurl", device, f"yomu://reader/{ITEM}")
+    sim(device, "openurl", device, f"yomu:///reader/{ITEM}")
     marker, first_read = wait_for_reader(root)
     before = snapshot(marker)
     sim(device, "terminate", device, BUNDLE)
@@ -93,7 +94,7 @@ def main(device, app):
     # cache. Resolve the data container again in case iOS moved it.
     sim(device, "install", device, str(pathlib.Path(app).resolve()))
     root = container(device)
-    sim(device, "openurl", device, f"yomu://reader/{ITEM}")
+    sim(device, "openurl", device, f"yomu:///reader/{ITEM}")
     marker, _ = wait_for_reader(root, first_read)
     assert snapshot(marker) == before, "Saved pages were extracted again on reopening"
     with sqlite3.connect(database(root), timeout=10) as db:
@@ -104,4 +105,20 @@ def main(device, app):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    try:
+        main(*sys.argv[1:])
+    except Exception:
+        # These are generated CI fixtures in an empty simulator, never reader
+        # data. Keep diagnostics in free job logs rather than stored artifacts.
+        device = sys.argv[1]
+        try:
+            root = container(device)
+            print("LOCAL_READER_FILES", [str(p.relative_to(root)) for p in (root / "Documents").rglob("*")][:80], flush=True)
+            screenshot = pathlib.Path("/tmp/ween-reader-failure.png")
+            sim(device, "io", device, "screenshot", str(screenshot))
+            print("WEEN_SCREENSHOT_BEGIN", flush=True)
+            print(base64.encodebytes(screenshot.read_bytes()).decode("ascii"), flush=True)
+            print("WEEN_SCREENSHOT_END", flush=True)
+        except Exception as diagnostic:
+            print("Diagnostic unavailable:", diagnostic, flush=True)
+        raise
