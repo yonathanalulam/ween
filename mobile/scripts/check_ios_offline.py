@@ -2,6 +2,7 @@
 import json
 import base64
 import pathlib
+import plistlib
 import sqlite3
 import struct
 import subprocess
@@ -86,6 +87,13 @@ def main(device, app):
                    (ITEM, "Offline fixture #1", "Offline fixture #1", archive.as_uri(), cover.as_uri(), "2026-12-23"))
         # No source ID, source URL, or remote cover exists: this fixture cannot
         # be fetched again from a website or download host.
+    # Match Expo CLI's simulator-only linking approval. simctl otherwise leaves
+    # the test waiting on SpringBoard's "Open in Ween?" confirmation dialog.
+    approval = pathlib.Path.home() / "Library/Developer/CoreSimulator/Devices" / device / "data/Library/Preferences/com.apple.launchservices.schemeapproval.plist"
+    approved = plistlib.loads(approval.read_bytes()) if approval.exists() else {}
+    approved["com.apple.CoreSimulator.CoreSimulatorBridge-->yomu"] = BUNDLE
+    approval.parent.mkdir(parents=True, exist_ok=True)
+    approval.write_bytes(plistlib.dumps(approved, fmt=plistlib.FMT_BINARY))
     sim(device, "openurl", device, f"yomu:///reader/{ITEM}")
     marker, first_read = wait_for_reader(root)
     before = snapshot(marker)
