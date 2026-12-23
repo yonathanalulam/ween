@@ -9,6 +9,7 @@ modules/*/android/build/
 *.keystore
 .DS_Store
 coverage/
+__pycache__/
 modules/*/.build/
 ios/Pods/
 ios/build/
